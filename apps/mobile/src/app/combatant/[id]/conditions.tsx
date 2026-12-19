@@ -3,13 +3,17 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { dndConditions, isCustomCondition, type StandardCondition } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { ConditionRow } from "@/components/ConditionRow";
+import { CustomConditions } from "@/components/CustomConditions";
 import { ExhaustionLevel } from "@/components/ExhaustionLevel";
 import { MissingCombatant } from "@/components/MissingCombatant";
 import { colors, spacing } from "@/constants/theme";
 import { useEncounter } from "@/state/EncounterProvider";
 import { closeModal } from "@/utils/navigation";
 
-/** Every condition with its description. Tapping one turns it on or off right away. */
+/**
+ * Custom conditions first, then all 15 standard ones with their descriptions.
+ * Tapping a standard one turns it on or off right away.
+ */
 export default function ConditionsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, dispatch } = useEncounter();
@@ -32,6 +36,15 @@ export default function ConditionsScreen() {
         contentContainerStyle={styles.list}
         data={dndConditions}
         keyExtractor={(condition) => condition.name}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        ListHeaderComponent={
+          <CustomConditions
+            combatant={combatant}
+            combatants={state.combatants}
+            dispatch={dispatch}
+          />
+        }
         renderItem={({ item }) => {
           const active = combatant.conditions.find(
             (c): c is StandardCondition => !isCustomCondition(c) && c.name === item.name
