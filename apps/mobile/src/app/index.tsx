@@ -15,7 +15,13 @@ export default function EncounterScreen() {
         data={state.combatants}
         keyExtractor={(combatant) => combatant.id}
         renderItem={({ item }) => (
-          <CombatantCard combatant={item} isActive={item.id === state.activeCombatantId} />
+          <CombatantCard
+            combatant={item}
+            isActive={item.id === state.activeCombatantId}
+            onPress={() =>
+              router.push({ pathname: "/combatant/[id]", params: { id: item.id } })
+            }
+          />
         )}
         contentContainerStyle={styles.list}
         ListEmptyComponent={

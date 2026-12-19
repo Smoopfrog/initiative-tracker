@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
 import { colors, radius, spacing } from "@/constants/theme";
 
-type Variant = "primary" | "secondary" | "text";
+type Variant = "primary" | "secondary" | "danger" | "text";
 
 interface ButtonProps {
   label: string;
@@ -50,6 +50,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   primary: { backgroundColor: colors.primary },
+  danger: { backgroundColor: colors.hpDown },
   secondary: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -63,6 +64,7 @@ const styles = StyleSheet.create({
 
 const labelStyles = StyleSheet.create({
   primary: { color: colors.primaryText },
+  danger: { color: colors.primaryText },
   secondary: { color: colors.text },
   text: { color: colors.primary },
 });

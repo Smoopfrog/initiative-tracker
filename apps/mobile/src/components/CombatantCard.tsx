@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { getHpStatus, type ActiveCondition, type Combatant, type HpStatus } from "@initiative/shared";
 import { colors, radius, spacing } from "@/constants/theme";
 
@@ -6,6 +6,7 @@ interface CombatantCardProps {
   combatant: Combatant;
   /** True when it's this combatant's turn. */
   isActive: boolean;
+  onPress: () => void;
 }
 
 const hpColor: Record<HpStatus, string> = {
@@ -17,7 +18,7 @@ const hpColor: Record<HpStatus, string> = {
 const conditionLabel = (condition: ActiveCondition) =>
   condition.level ? `${condition.name} ${condition.level}` : condition.name;
 
-export function CombatantCard({ combatant, isActive }: CombatantCardProps) {
+export function CombatantCard({ combatant, isActive, onPress }: CombatantCardProps) {
   const { name, kind, initiative, ac, hp, maxHp, tempHp, conditions } = combatant;
   const status = getHpStatus(combatant);
   const hpPercent = Math.round((hp / maxHp) * 100);
@@ -37,11 +38,18 @@ export function CombatantCard({ combatant, isActive }: CombatantCardProps) {
     .join(", ");
 
   return (
-    <View
-      accessible
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
       accessibilityLabel={description}
+      accessibilityHint="Opens HP and details"
       accessibilityState={{ selected: isActive }}
-      style={[styles.card, isActive && styles.active, status === "down" && styles.down]}
+      style={({ pressed }) => [
+        styles.card,
+        isActive && styles.active,
+        status === "down" && styles.down,
+        pressed && styles.pressed,
+      ]}
     >
       <View style={styles.initiative}>
         <Text style={styles.initiativeValue}>{initiative}</Text>
@@ -91,7 +99,7 @@ export function CombatantCard({ combatant, isActive }: CombatantCardProps) {
         <Text style={styles.acValue}>{ac}</Text>
         <Text style={styles.caption}>AC</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -111,6 +119,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.activeBackground,
   },
   down: { opacity: 0.55 },
+  pressed: { opacity: 0.7 },
 
   initiative: { width: 44, alignItems: "center" },
   initiativeValue: { fontSize: 24, fontWeight: "700", color: colors.text },

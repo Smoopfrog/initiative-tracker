@@ -24,6 +24,7 @@ export default function RootLayout() {
           name="combatant/new"
           options={{ presentation: "modal", title: "Add combatant" }}
         />
+        <Stack.Screen name="combatant/[id]" options={{ presentation: "modal" }} />
       </Stack>
     </EncounterProvider>
   );
