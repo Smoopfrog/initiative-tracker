@@ -4,3 +4,16 @@ export {
   type DndCondition,
   type DndConditionName,
 } from "./conditions";
+export {
+  MAX_EXHAUSTION_LEVEL,
+  addCondition,
+  createCombatant,
+  normalizeCombatant,
+  removeCondition,
+  updateCombatant,
+  type ActiveCondition,
+  type Combatant,
+  type CombatantChanges,
+  type CombatantKind,
+  type NewCombatant,
+} from "./combatant";
