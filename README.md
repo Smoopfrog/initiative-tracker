@@ -46,11 +46,18 @@ npm run typecheck
 
 ## Saving
 
-The Expo app saves the encounter on the device after every change, so it survives closing the app or reloading the page. It uses AsyncStorage on iOS and Android and the browser's localStorage on web, under the key `initiative-tracker/encounter`.
+The Expo app saves two things on the device after every change, so they survive closing the app or reloading the page:
 
-Screens never touch storage directly: they go through the `EncounterStore` interface in [apps/mobile/src/storage](apps/mobile/src/storage), so it can be swapped for an API-backed store later. The save format and its checks live in [packages/shared/src/savedEncounter.ts](packages/shared/src/savedEncounter.ts).
+| What | Key |
+|---|---|
+| The current encounter | `initiative-tracker/encounter` |
+| The party roster (saved player characters) | `initiative-tracker/roster` |
 
-To start over, delete the app (or clear the site's data in the browser). If a save can't be read, the app starts empty and keeps the unreadable data under `initiative-tracker/encounter/unreadable`.
+It uses AsyncStorage on iOS and Android and the browser's localStorage on web.
+
+Screens never touch storage directly. Each piece of state is a reducer wrapped by `createSavedState` ([apps/mobile/src/state](apps/mobile/src/state)), which loads it at startup and saves every change through a `Store` interface ([apps/mobile/src/storage](apps/mobile/src/storage)). That interface can be swapped for an API-backed store later. The save formats and their checks live in [packages/shared/src/savedEncounter.ts](packages/shared/src/savedEncounter.ts) and [savedRoster.ts](packages/shared/src/savedRoster.ts).
+
+To start a fight over, use **Clear monsters** (keeps the party) or **Clear everyone** at the bottom of the encounter. If a save can't be read, the app starts empty and keeps the unreadable data under the same key plus `/unreadable`.
 
 ## Adding packages to the Expo app
 
