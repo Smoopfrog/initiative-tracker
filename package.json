@@ -10,8 +10,7 @@
     "web": "npm run dev -w @initiative/web --",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
-    "rebuild-lockfile": "./scripts/rebuild-lockfile.sh"
+    "test": "npm run test --workspaces --if-present"
   },
   "overrides": {
     "react": "19.3.0",
