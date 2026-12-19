@@ -6,8 +6,8 @@
     "packages/*"
   ],
   "scripts": {
-    "mobile": "npm run start -w @initiative/mobile",
-    "web": "npm run dev -w @initiative/web",
+    "mobile": "npm run start -w @initiative/mobile --",
+    "web": "npm run dev -w @initiative/web --",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
