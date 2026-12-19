@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { dndConditions } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { ConditionRow } from "@/components/ConditionRow";
+import { ExhaustionLevel } from "@/components/ExhaustionLevel";
 import { MissingCombatant } from "@/components/MissingCombatant";
 import { colors, spacing } from "@/constants/theme";
 import { useEncounter } from "@/state/EncounterProvider";
@@ -45,7 +46,21 @@ export default function ConditionsScreen() {
                     : { type: "addCondition", id: combatant.id, condition: { name: item.name } }
                 )
               }
-            />
+            >
+              {item.levels && active?.level !== undefined ? (
+                <ExhaustionLevel
+                  level={active.level}
+                  levelEffects={item.levels}
+                  onChange={(level) =>
+                    dispatch({
+                      type: "addCondition",
+                      id: combatant.id,
+                      condition: { name: item.name, level },
+                    })
+                  }
+                />
+              ) : null}
+            </ConditionRow>
           );
         }}
       />
