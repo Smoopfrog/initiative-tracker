@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { encounterReducer } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { colors, spacing } from "@/constants/theme";
 import { useEncounter } from "@/state/EncounterProvider";
@@ -11,7 +12,9 @@ export function TurnControls() {
 
   const inCombat = state.round > 0;
   const active = state.combatants.find((c) => c.id === state.activeCombatantId);
-  const isFirstTurn = state.round === 1 && state.combatants[0]?.id === state.activeCombatantId;
+  // The reducer returns the same state when an action can't apply,
+  // so this is true on the very first turn of combat.
+  const canGoBack = encounterReducer(state, { type: "previousTurn" }) !== state;
 
   return (
     <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
@@ -40,7 +43,7 @@ export function TurnControls() {
             label="Back"
             variant="secondary"
             accessibilityLabel="Previous turn"
-            disabled={isFirstTurn}
+            disabled={!canGoBack}
             onPress={() => dispatch({ type: "previousTurn" })}
             style={styles.back}
           />
