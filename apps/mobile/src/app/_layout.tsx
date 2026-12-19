@@ -1,6 +1,7 @@
 import { router, Stack } from "expo-router";
 import { Button } from "@/components/Button";
 import { EncounterProvider } from "@/state/EncounterProvider";
+import { RosterProvider } from "@/state/RosterProvider";
 import { closeModal } from "@/utils/navigation";
 
 /**
@@ -13,36 +14,38 @@ function CloseModalButton({ label }: { label: string }) {
 
 export default function RootLayout() {
   return (
-    <EncounterProvider>
-      <Stack>
-        <Stack.Screen
-          name="index"
-          options={{
-            title: "Encounter",
-            headerRight: () => (
-              <Button
-                label="Add"
-                variant="text"
-                accessibilityLabel="Add combatant"
-                onPress={() => router.push("/combatant/new")}
-              />
-            ),
-          }}
-        />
-        <Stack.Screen
-          name="combatant/new"
-          options={{
-            presentation: "modal",
-            title: "Add combatant",
-            headerLeft: () => <CloseModalButton label="Cancel" />,
-          }}
-        />
-        <Stack.Screen
-          name="combatant/[id]/index"
-          options={{ presentation: "modal", headerLeft: () => <CloseModalButton label="Close" /> }}
-        />
-        <Stack.Screen name="combatant/[id]/conditions" options={{ presentation: "modal" }} />
-      </Stack>
-    </EncounterProvider>
+    <RosterProvider>
+      <EncounterProvider>
+        <Stack>
+          <Stack.Screen
+            name="index"
+            options={{
+              title: "Encounter",
+              headerRight: () => (
+                <Button
+                  label="Add"
+                  variant="text"
+                  accessibilityLabel="Add combatant"
+                  onPress={() => router.push("/combatant/new")}
+                />
+              ),
+            }}
+          />
+          <Stack.Screen
+            name="combatant/new"
+            options={{
+              presentation: "modal",
+              title: "Add combatant",
+              headerLeft: () => <CloseModalButton label="Cancel" />,
+            }}
+          />
+          <Stack.Screen
+            name="combatant/[id]/index"
+            options={{ presentation: "modal", headerLeft: () => <CloseModalButton label="Close" /> }}
+          />
+          <Stack.Screen name="combatant/[id]/conditions" options={{ presentation: "modal" }} />
+        </Stack>
+      </EncounterProvider>
+    </RosterProvider>
   );
 }
