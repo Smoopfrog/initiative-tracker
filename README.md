@@ -44,6 +44,14 @@ Typecheck everything:
 npm run typecheck
 ```
 
+## Saving
+
+The Expo app saves the encounter on the device after every change, so it survives closing the app or reloading the page. It uses AsyncStorage on iOS and Android and the browser's localStorage on web, under the key `initiative-tracker/encounter`.
+
+Screens never touch storage directly: they go through the `EncounterStore` interface in [apps/mobile/src/storage](apps/mobile/src/storage), so it can be swapped for an API-backed store later. The save format and its checks live in [packages/shared/src/savedEncounter.ts](packages/shared/src/savedEncounter.ts).
+
+To start over, delete the app (or clear the site's data in the browser). If a save can't be read, the app starts empty and keeps the unreadable data under `initiative-tracker/encounter/unreadable`.
+
 ## Adding packages to the Expo app
 
 Use `npx expo install <package>` from `apps/mobile` so you get versions that match the Expo SDK.
