@@ -24,3 +24,4 @@ export {
   heal,
   type HpStatus,
 } from "./hp";
+export { compareTurnOrder, sortByTurnOrder } from "./turnOrder";
