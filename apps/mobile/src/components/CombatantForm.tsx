@@ -1,15 +1,20 @@
 import { useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import {
+  describeInitiativeRoll,
   parseCombatantForm,
+  parseWholeNumber,
+  rollInitiative,
   type CombatantFormErrors,
   type CombatantFormValues,
   type CombatantKind,
+  type InitiativeRoll,
   type ParsedCombatantForm,
 } from "@initiative/shared";
+import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { SegmentedControl } from "@/components/SegmentedControl";
-import { spacing } from "@/constants/theme";
+import { colors, spacing } from "@/constants/theme";
 
 /** Holds the form's text and errors. `submit` returns the parsed values, or null if invalid. */
 export function useCombatantForm(initial: CombatantFormValues) {
@@ -35,7 +40,30 @@ export function useCombatantForm(initial: CombatantFormValues) {
     return result.values;
   };
 
-  return { values, errors, setField, submit };
+  /** The last initiative roll, shown under the field until initiative is typed by hand. */
+  const [lastRoll, setLastRoll] = useState<InitiativeRoll | null>(null);
+
+  const setInitiativeByHand = (text: string) => {
+    setField("initiative", text);
+    setLastRoll(null);
+  };
+
+  /** Rolls 1d20 + the bonus in the form and puts the total in the Initiative field. */
+  const roll = () => {
+    const bonusText = values.initiativeBonus.trim();
+    const bonus = bonusText === "" ? 0 : parseWholeNumber(bonusText);
+
+    if (bonus === null) {
+      setErrors((current) => ({ ...current, initiativeBonus: "Enter a whole number" }));
+      return;
+    }
+
+    const result = rollInitiative(bonus);
+    setField("initiative", String(result.total));
+    setLastRoll(result);
+  };
+
+  return { values, errors, setField, submit, lastRoll, roll, setInitiativeByHand };
 }
 
 const kindOptions = [
@@ -52,7 +80,7 @@ interface CombatantFormProps {
 }
 
 export function CombatantForm({ form, autoFocusName = false }: CombatantFormProps) {
-  const { values, errors, setField } = form;
+  const { values, errors, setField, lastRoll, roll, setInitiativeByHand } = form;
 
   return (
     <View style={styles.form}>
@@ -78,7 +106,7 @@ export function CombatantForm({ form, autoFocusName = false }: CombatantFormProp
         <Field
           label="Initiative"
           value={values.initiative}
-          onChangeText={(text) => setField("initiative", text)}
+          onChangeText={setInitiativeByHand}
           error={errors.initiative}
           keyboardType={signedKeyboard}
           placeholder="0"
@@ -91,6 +119,20 @@ export function CombatantForm({ form, autoFocusName = false }: CombatantFormProp
           keyboardType={signedKeyboard}
           placeholder="0"
         />
+      </View>
+
+      <View style={styles.rollRow}>
+        <Button
+          label="Roll initiative"
+          variant="secondary"
+          accessibilityLabel="Roll initiative: d20 plus bonus"
+          onPress={roll}
+        />
+        {lastRoll ? (
+          <Text style={styles.rollResult} aria-live="polite">
+            Rolled {describeInitiativeRoll(lastRoll)}
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.row}>
@@ -116,4 +158,6 @@ export function CombatantForm({ form, autoFocusName = false }: CombatantFormProp
 const styles = StyleSheet.create({
   form: { gap: spacing.lg },
   row: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start" },
+  rollRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: -spacing.sm },
+  rollResult: { flexShrink: 1, fontSize: 15, color: colors.textMuted },
 });
