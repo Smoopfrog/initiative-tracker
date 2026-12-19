@@ -1,0 +1,73 @@
+import { ScrollView, StyleSheet, Text } from "react-native";
+import { Stack, useLocalSearchParams } from "expo-router";
+import { characterToForm, type Character } from "@initiative/shared";
+import { Button } from "@/components/Button";
+import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
+import { ConfirmButton } from "@/components/ConfirmButton";
+import { MissingItem } from "@/components/MissingItem";
+import { colors, spacing } from "@/constants/theme";
+import { useRoster } from "@/state/RosterProvider";
+import { closeModal } from "@/utils/navigation";
+
+export default function EditCharacterScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { state } = useRoster();
+  const character = state.characters.find((c) => c.id === id);
+
+  if (!character) {
+    return <MissingItem message="This character isn't in the party." />;
+  }
+
+  // Keyed by id so the form starts fresh for each character.
+  return <EditCharacter key={character.id} character={character} />;
+}
+
+function EditCharacter({ character }: { character: Character }) {
+  const { dispatch } = useRoster();
+  const form = useCharacterForm(characterToForm(character));
+
+  const save = () => {
+    const values = form.submit();
+
+    if (!values) {
+      return;
+    }
+
+    dispatch({ type: "updateCharacter", id: character.id, changes: values });
+    closeModal();
+  };
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
+      <Stack.Screen options={{ title: character.name }} />
+
+      <CharacterForm form={form} />
+      <Button label="Save changes" onPress={save} />
+
+      <Text style={styles.note}>
+        Changes apply the next time the party is added. Anyone already in the encounter keeps their
+        current stats.
+      </Text>
+
+      <ConfirmButton
+        label="Remove from party"
+        confirmLabel={`Tap again to remove ${character.name}`}
+        onConfirm={() => {
+          closeModal();
+          dispatch({ type: "removeCharacter", id: character.id });
+        }}
+      />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { padding: spacing.lg, gap: spacing.xl },
+  note: { fontSize: 14, color: colors.textMuted },
+});

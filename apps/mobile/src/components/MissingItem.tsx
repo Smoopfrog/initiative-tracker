@@ -3,12 +3,12 @@ import { Button } from "@/components/Button";
 import { colors, spacing } from "@/constants/theme";
 import { closeModal } from "@/utils/navigation";
 
-/** Shown when a screen's combatant id isn't in the encounter (removed, or a stale link). */
-export function MissingCombatant() {
+/** Shown when a screen's id doesn't match anything (removed, or a stale link). */
+export function MissingItem({ message }: { message: string }) {
   return (
     <View style={styles.container}>
-      <Text style={styles.text}>This combatant isn&apos;t in the encounter.</Text>
-      <Button label="Back to encounter" variant="secondary" onPress={closeModal} />
+      <Text style={styles.text}>{message}</Text>
+      <Button label="Go back" variant="secondary" onPress={closeModal} />
     </View>
   );
 }

@@ -21,6 +21,9 @@ export default function RootLayout() {
             name="index"
             options={{
               title: "Encounter",
+              headerLeft: () => (
+                <Button label="Party" variant="text" onPress={() => router.push("/party")} />
+              ),
               headerRight: () => (
                 <Button
                   label="Add"
@@ -44,6 +47,32 @@ export default function RootLayout() {
             options={{ presentation: "modal", headerLeft: () => <CloseModalButton label="Close" /> }}
           />
           <Stack.Screen name="combatant/[id]/conditions" options={{ presentation: "modal" }} />
+          <Stack.Screen
+            name="party/index"
+            options={{
+              title: "Party",
+              headerRight: () => (
+                <Button
+                  label="Add"
+                  variant="text"
+                  accessibilityLabel="Add character"
+                  onPress={() => router.push("/party/new")}
+                />
+              ),
+            }}
+          />
+          <Stack.Screen
+            name="party/new"
+            options={{
+              presentation: "modal",
+              title: "Add character",
+              headerLeft: () => <CloseModalButton label="Cancel" />,
+            }}
+          />
+          <Stack.Screen
+            name="party/[id]"
+            options={{ presentation: "modal", headerLeft: () => <CloseModalButton label="Close" /> }}
+          />
         </Stack>
       </EncounterProvider>
     </RosterProvider>

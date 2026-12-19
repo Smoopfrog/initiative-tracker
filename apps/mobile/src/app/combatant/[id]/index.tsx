@@ -1,12 +1,12 @@
-import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { combatantToForm, type Combatant } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { CombatantForm, useCombatantForm } from "@/components/CombatantForm";
 import { ConditionBadge } from "@/components/ConditionBadge";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { HpAdjuster } from "@/components/HpAdjuster";
-import { MissingCombatant } from "@/components/MissingCombatant";
+import { MissingItem } from "@/components/MissingItem";
 import { colors, spacing } from "@/constants/theme";
 import { useEncounter } from "@/state/EncounterProvider";
 import { closeModal } from "@/utils/navigation";
@@ -17,7 +17,7 @@ export default function EditCombatantScreen() {
   const combatant = state.combatants.find((c) => c.id === id);
 
   if (!combatant) {
-    return <MissingCombatant />;
+    return <MissingItem message="This combatant isn't in the encounter." />;
   }
 
   // Keyed by id so the form starts fresh for each combatant.
@@ -27,7 +27,6 @@ export default function EditCombatantScreen() {
 function EditCombatant({ combatant }: { combatant: Combatant }) {
   const { dispatch } = useEncounter();
   const form = useCombatantForm(combatantToForm(combatant));
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const save = () => {
     const values = form.submit();
@@ -38,17 +37,6 @@ function EditCombatant({ combatant }: { combatant: Combatant }) {
 
     dispatch({ type: "updateCombatant", id: combatant.id, changes: values });
     closeModal();
-  };
-
-  // Two taps instead of a pop-up, because React Native's Alert does nothing on web.
-  const remove = () => {
-    if (!confirmingDelete) {
-      setConfirmingDelete(true);
-      return;
-    }
-
-    closeModal();
-    dispatch({ type: "removeCombatant", id: combatant.id });
   };
 
   return (
@@ -92,10 +80,13 @@ function EditCombatant({ combatant }: { combatant: Combatant }) {
         <Button label="Save changes" onPress={save} />
       </View>
 
-      <Button
-        label={confirmingDelete ? `Tap again to remove ${combatant.name}` : "Remove from encounter"}
-        variant={confirmingDelete ? "danger" : "secondary"}
-        onPress={remove}
+      <ConfirmButton
+        label="Remove from encounter"
+        confirmLabel={`Tap again to remove ${combatant.name}`}
+        onConfirm={() => {
+          closeModal();
+          dispatch({ type: "removeCombatant", id: combatant.id });
+        }}
       />
     </ScrollView>
   );

@@ -5,7 +5,7 @@ import { Button } from "@/components/Button";
 import { ConditionRow } from "@/components/ConditionRow";
 import { CustomConditions } from "@/components/CustomConditions";
 import { ExhaustionLevel } from "@/components/ExhaustionLevel";
-import { MissingCombatant } from "@/components/MissingCombatant";
+import { MissingItem } from "@/components/MissingItem";
 import { colors, spacing } from "@/constants/theme";
 import { useEncounter } from "@/state/EncounterProvider";
 import { closeModal } from "@/utils/navigation";
@@ -20,7 +20,7 @@ export default function ConditionsScreen() {
   const combatant = state.combatants.find((c) => c.id === id);
 
   if (!combatant) {
-    return <MissingCombatant />;
+    return <MissingItem message="This combatant isn't in the encounter." />;
   }
 
   return (
