@@ -47,3 +47,11 @@ npm run typecheck
 ## Adding packages to the Expo app
 
 Use `npx expo install <package>` from `apps/mobile` so you get versions that match the Expo SDK.
+
+After adding or removing any package, rebuild the lockfile from the repo root:
+
+```bash
+npm run rebuild-lockfile
+```
+
+npm has a bug ([npm/cli#4828](https://github.com/npm/cli/issues/4828)) that drops the platform-specific builds of Rollup and esbuild whenever it updates the lockfile, and a fresh clone then can't run Vite or Vitest. The script rebuilds the lockfile in an empty folder, where the bug doesn't happen, and leaves your `node_modules` alone.
