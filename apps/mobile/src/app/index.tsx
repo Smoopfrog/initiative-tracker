@@ -1,4 +1,6 @@
 import { FlatList, StyleSheet, Text, View } from "react-native";
+import { router } from "expo-router";
+import { Button } from "@/components/Button";
 import { CombatantCard } from "@/components/CombatantCard";
 import { TurnControls } from "@/components/TurnControls";
 import { colors, spacing } from "@/constants/theme";
@@ -16,7 +18,12 @@ export default function EncounterScreen() {
           <CombatantCard combatant={item} isActive={item.id === state.activeCombatantId} />
         )}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>No combatants yet.</Text>}
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>No combatants yet.</Text>
+            <Button label="Add combatant" onPress={() => router.push("/combatant/new")} />
+          </View>
+        }
       />
       <TurnControls />
     </View>
@@ -26,5 +33,6 @@ export default function EncounterScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.lg, gap: spacing.md },
-  empty: { textAlign: "center", color: colors.textMuted, marginTop: spacing.xl },
+  empty: { alignItems: "center", gap: spacing.lg, marginTop: spacing.xl },
+  emptyText: { color: colors.textMuted, fontSize: 16 },
 });
