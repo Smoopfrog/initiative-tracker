@@ -31,6 +31,11 @@ export function createDemoEncounter(): EncounterState {
     },
     { type: "addCondition", id: "lyra", condition: { name: "Exhaustion", level: 1 } },
     {
+      type: "addCondition",
+      id: "pip",
+      condition: { custom: true, name: "Blessed", note: "from Lyra" },
+    },
+    {
       type: "addCombatant",
       combatant: { id: "goblin-1", name: "Goblin 1", initiative: 9, initiativeBonus: 2, ac: 15, maxHp: 7 },
     },
