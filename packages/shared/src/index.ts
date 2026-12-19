@@ -57,3 +57,11 @@ export {
   type InitiativeRoll,
   type RandomSource,
 } from "./dice";
+export {
+  SAVE_FORMAT_VERSION,
+  deserializeEncounter,
+  parseSavedEncounter,
+  serializeEncounter,
+  type LoadResult,
+  type SavedEncounter,
+} from "./savedEncounter";

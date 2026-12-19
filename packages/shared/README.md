@@ -16,6 +16,7 @@ npm run test:watch -w @initiative/shared
 | `hp.ts` | Damage, healing, temp HP, healthy / bloodied / down |
 | `turnOrder.ts` | Sorting by initiative with tie-breakers |
 | `dice.ts` | Dice rolls and initiative rolls (1d20 + bonus) |
+| `savedEncounter.ts` | Saving and loading an encounter: a versioned format, checked on load |
 | `encounter.ts` | `encounterReducer`: every change to an encounter goes through it |
 | `conditions.ts` | The 15 conditions and their descriptions |
 
@@ -62,6 +63,7 @@ dispatch({ type: "nextTurn" });
 - **The combatant list is always kept sorted**, so screens can just render it.
 - **Actions that don't apply are ignored, not errors.** An unknown id or "next turn" before combat starts returns the same state object. Reducers shouldn't throw, and React skips re-rendering when the state object hasn't changed.
 - **Bad numbers are fixed, not rejected.** HP is kept between 0 and max HP, and decimals are dropped. A `NaN` from an empty text field leaves the old value in place.
+- **Saved data is checked, not trusted.** It may come from an older app version, a hand-edited file or, later, the network. The top level must be right or nothing loads. Below that, loading repairs what it can: bad numbers get defaults, unknown conditions are dropped, and a combatant with no id or name is skipped, so one broken entry can't lose the rest. Saves carry a version number so a future format change can migrate old saves.
 - **Fully deterministic tie-breaks**, so the DM's device and a player's device always show the same order once syncing exists.
 - **Text is compared by character code, not `localeCompare`**, because locale rules can differ between phones, browsers and Node.
 
