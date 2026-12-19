@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { combatantToForm, type Combatant } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { CombatantForm, useCombatantForm } from "@/components/CombatantForm";
+import { ConditionBadge } from "@/components/ConditionBadge";
 import { HpAdjuster } from "@/components/HpAdjuster";
 import { MissingCombatant } from "@/components/MissingCombatant";
 import { colors, spacing } from "@/constants/theme";
@@ -63,6 +64,28 @@ function EditCombatant({ combatant }: { combatant: Combatant }) {
 
       <View style={styles.section}>
         <Text style={styles.heading} accessibilityRole="header">
+          Conditions
+        </Text>
+        {combatant.conditions.length > 0 ? (
+          <View style={styles.badges}>
+            {combatant.conditions.map((condition) => (
+              <ConditionBadge key={condition.name} condition={condition} />
+            ))}
+          </View>
+        ) : (
+          <Text style={styles.none}>None</Text>
+        )}
+        <Button
+          label="Edit conditions"
+          variant="secondary"
+          onPress={() =>
+            router.push({ pathname: "/combatant/[id]/conditions", params: { id: combatant.id } })
+          }
+        />
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.heading} accessibilityRole="header">
           Details
         </Text>
         <CombatantForm form={form} />
@@ -83,4 +106,6 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.xl },
   section: { gap: spacing.lg },
   heading: { fontSize: 20, fontWeight: "700", color: colors.text },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  none: { fontSize: 15, color: colors.textMuted },
 });
