@@ -8,7 +8,6 @@ import {
   type CombatantChanges,
   type NewCombatant,
 } from "./combatant";
-import type { DndConditionName } from "./conditions";
 import { applyDamage, grantTempHp, heal } from "./hp";
 import { sortByTurnOrder } from "./turnOrder";
 
@@ -25,6 +24,8 @@ export type EncounterAction =
   | { type: "addCombatant"; combatant: NewCombatant }
   | { type: "removeCombatant"; id: string }
   | { type: "updateCombatant"; id: string; changes: CombatantChanges }
+  /** New initiative totals by id, applied together with one re-sort (e.g. rolling for all NPCs). */
+  | { type: "setInitiatives"; initiatives: Record<string, number> }
   | { type: "applyDamage"; id: string; amount: number }
   | { type: "heal"; id: string; amount: number }
   | { type: "grantTempHp"; id: string; amount: number }
@@ -74,6 +75,9 @@ export function encounterReducer(
       return updateOne(state, action.id, (c) => updateCombatant(c, action.changes), {
         resort: true,
       });
+
+    case "setInitiatives":
+      return setInitiatives(state, action.initiatives);
 
     case "applyDamage":
       return updateOne(state, action.id, (c) => applyDamage(c, action.amount));
@@ -269,4 +273,30 @@ function removeWhere(
     activeCombatantId: state.combatants[next.index].id,
     round: next.wrapped ? state.round + 1 : state.round,
   };
+}
+
+/** Applies several initiative changes at once. Unknown ids and non-numbers are ignored. */
+function setInitiatives(
+  state: EncounterState,
+  initiatives: Record<string, number>
+): EncounterState {
+  let changed = false;
+
+  const combatants = state.combatants.map((combatant) => {
+    if (!Object.hasOwn(initiatives, combatant.id)) {
+      return combatant;
+    }
+
+    const updated = updateCombatant(combatant, { initiative: initiatives[combatant.id] });
+
+    if (updated.initiative === combatant.initiative) {
+      return combatant;
+    }
+
+    changed = true;
+    return updated;
+  });
+
+  // The active combatant is tracked by id, so re-sorting mid-combat keeps the right turn.
+  return changed ? { ...state, combatants: sortByTurnOrder(combatants) } : state;
 }

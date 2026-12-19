@@ -379,3 +379,47 @@ describe("skipping downed NPCs", () => {
     expect(turn(state)).toEqual([1, "b"]);
   });
 });
+
+describe("setInitiatives", () => {
+  it("applies several initiatives and re-sorts once", () => {
+    const state = run(
+      [{ type: "setInitiatives", initiatives: { goblin: 20, wizard: 19 } }],
+      party()
+    );
+
+    expect(order(state)).toEqual(["goblin", "wizard", "rogue"]);
+  });
+
+  it("keeps the same turn when the order changes mid-combat", () => {
+    const state = run(
+      [
+        { type: "startCombat" },
+        { type: "nextTurn" },
+        { type: "setInitiatives", initiatives: { goblin: 1 } },
+      ],
+      party()
+    );
+
+    expect(order(state)).toEqual(["rogue", "wizard", "goblin"]);
+    expect(turn(state)).toEqual([1, "goblin"]);
+  });
+
+  it("ignores unknown ids and values that aren't numbers", () => {
+    const before = party();
+
+    expect(
+      encounterReducer(before, {
+        type: "setInitiatives",
+        initiatives: { dragon: 30, rogue: Number.NaN },
+      })
+    ).toBe(before);
+  });
+
+  it("returns the same state when nothing changes", () => {
+    const before = party();
+
+    expect(
+      encounterReducer(before, { type: "setInitiatives", initiatives: { goblin: 12 } })
+    ).toBe(before);
+  });
+});

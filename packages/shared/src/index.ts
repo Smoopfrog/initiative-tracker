@@ -49,3 +49,11 @@ export {
   type CombatantFormValues,
   type ParsedCombatantForm,
 } from "./combatantForm";
+export {
+  describeInitiativeRoll,
+  rollDie,
+  rollInitiative,
+  rollNpcInitiatives,
+  type InitiativeRoll,
+  type RandomSource,
+} from "./dice";
