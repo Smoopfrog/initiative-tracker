@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { getHpStatus, type ActiveCondition, type Combatant, type HpStatus } from "@initiative/shared";
+import { getHpStatus, type Combatant, type HpStatus } from "@initiative/shared";
+import { ConditionBadge, conditionLabel } from "@/components/ConditionBadge";
 import { colors, radius, spacing } from "@/constants/theme";
 
 interface CombatantCardProps {
@@ -14,9 +15,6 @@ const hpColor: Record<HpStatus, string> = {
   bloodied: colors.hpBloodied,
   down: colors.hpDown,
 };
-
-const conditionLabel = (condition: ActiveCondition) =>
-  condition.level ? `${condition.name} ${condition.level}` : condition.name;
 
 export function CombatantCard({ combatant, isActive, onPress }: CombatantCardProps) {
   const { name, kind, initiative, ac, hp, maxHp, tempHp, conditions } = combatant;
@@ -87,9 +85,7 @@ export function CombatantCard({ combatant, isActive, onPress }: CombatantCardPro
         {conditions.length > 0 && (
           <View style={styles.conditions}>
             {conditions.map((condition) => (
-              <Text key={condition.name} style={styles.condition}>
-                {conditionLabel(condition)}
-              </Text>
+              <ConditionBadge key={condition.name} condition={condition} />
             ))}
           </View>
         )}
@@ -143,15 +139,6 @@ const styles = StyleSheet.create({
   status: { fontSize: 13, fontWeight: "600" },
 
   conditions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  condition: {
-    fontSize: 12,
-    color: colors.text,
-    backgroundColor: colors.background,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    overflow: "hidden",
-  },
 
   ac: {
     width: 48,
