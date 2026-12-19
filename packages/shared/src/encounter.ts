@@ -35,7 +35,9 @@ export type EncounterAction =
   | { type: "nextTurn" }
   | { type: "previousTurn" }
   | { type: "endCombat" }
-  | { type: "clearNpcs" };
+  | { type: "clearNpcs" }
+  /** Removes everyone and ends combat, for a fresh start. */
+  | { type: "clearEncounter" };
 
 export const initialEncounterState: EncounterState = {
   combatants: [],
@@ -121,6 +123,9 @@ export function encounterReducer(
 
     case "clearNpcs":
       return removeWhere(state, (c) => c.kind === "npc");
+
+    case "clearEncounter":
+      return state.combatants.length === 0 && state.round === 0 ? state : initialEncounterState;
 
     default:
       // A compile error here means an action type isn't handled above.

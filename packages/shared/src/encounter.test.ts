@@ -423,3 +423,17 @@ describe("setInitiatives", () => {
     ).toBe(before);
   });
 });
+
+describe("clearEncounter", () => {
+  it("removes everyone and ends combat", () => {
+    const state = run([{ type: "startCombat" }, { type: "nextTurn" }, { type: "clearEncounter" }], party());
+
+    expect(state).toEqual(initialEncounterState);
+  });
+
+  it("returns the same state when already empty", () => {
+    expect(encounterReducer(initialEncounterState, { type: "clearEncounter" })).toBe(
+      initialEncounterState
+    );
+  });
+});

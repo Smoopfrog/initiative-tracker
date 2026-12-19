@@ -1,6 +1,7 @@
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Button } from "@/components/Button";
+import { ClearButtons } from "@/components/ClearButtons";
 import { CombatantCard } from "@/components/CombatantCard";
 import { EncounterTools } from "@/components/EncounterTools";
 import { TurnControls } from "@/components/TurnControls";
@@ -27,6 +28,7 @@ export default function EncounterScreen() {
         )}
         contentContainerStyle={styles.list}
         ListHeaderComponent={<EncounterTools />}
+        ListFooterComponent={<ClearButtons />}
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={styles.emptyText}>No combatants yet.</Text>
