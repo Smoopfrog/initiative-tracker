@@ -41,7 +41,7 @@ export function CombatantCard({ combatant, isActive, onPress }: CombatantCardPro
       accessibilityRole="button"
       accessibilityLabel={description}
       accessibilityHint="Opens HP and details"
-      accessibilityState={{ selected: isActive }}
+      aria-selected={isActive}
       style={({ pressed }) => [
         styles.card,
         isActive && styles.active,

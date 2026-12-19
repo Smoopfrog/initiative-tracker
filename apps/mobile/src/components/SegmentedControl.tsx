@@ -32,7 +32,7 @@ export function SegmentedControl<T extends string>({
               key={option.value}
               onPress={() => onChange(option.value)}
               accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
+              aria-checked={selected}
               style={[styles.segment, selected && styles.selected]}
             >
               <Text style={[styles.text, selected && styles.selectedText]}>{option.label}</Text>
