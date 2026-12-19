@@ -17,3 +17,10 @@ export {
   type CombatantKind,
   type NewCombatant,
 } from "./combatant";
+export {
+  applyDamage,
+  getHpStatus,
+  grantTempHp,
+  heal,
+  type HpStatus,
+} from "./hp";
