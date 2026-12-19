@@ -1,0 +1,67 @@
+# @initiative/shared
+
+Types and combat rules used by every app: the Expo app now, the API later.
+Plain TypeScript with no UI imports, so it runs anywhere.
+
+```bash
+npm test -w @initiative/shared          # run once
+npm run test:watch -w @initiative/shared
+```
+
+## What's in it
+
+| File | What it does |
+|---|---|
+| `combatant.ts` | The `Combatant` type, defaults, keeping numbers valid, conditions |
+| `hp.ts` | Damage, healing, temp HP, healthy / bloodied / down |
+| `turnOrder.ts` | Sorting by initiative with tie-breakers |
+| `encounter.ts` | `encounterReducer`: every change to an encounter goes through it |
+| `conditions.ts` | The 15 conditions and their descriptions |
+
+## Using the reducer
+
+```ts
+import { encounterReducer, initialEncounterState } from "@initiative/shared";
+
+const [encounter, dispatch] = useReducer(encounterReducer, initialEncounterState);
+
+dispatch({ type: "addCombatant", combatant: { id: randomUUID(), name: "Goblin", hp: 7, ac: 15 } });
+dispatch({ type: "startCombat" });
+dispatch({ type: "applyDamage", id, amount: 5 });
+dispatch({ type: "nextTurn" });
+```
+
+## Rules
+
+**HP**
+- Damage comes out of temp HP first, then HP. HP never goes below 0.
+- Healing caps at max HP and never adds temp HP.
+- Temp HP doesn't stack: the higher amount wins.
+- Bloodied means at or below half of max HP. Down means 0 HP.
+
+**Turn order**: highest initiative first. Ties go to the higher initiative bonus, then player characters before NPCs, then name, then id.
+
+**Turns and rounds**
+- Round 0 means combat hasn't started. `startCombat` gives the top of the order round 1.
+- Going past the last combatant starts the next round. Going back from the first combatant returns to the end of the previous round, but never before round 1.
+- If the active combatant is removed (for example, killed on their turn), the turn passes to the next one. If that wraps around, a new round starts.
+- Removing everyone ends combat.
+
+**Conditions**: adding a condition twice does nothing. Exhaustion stores a level from 1 to 6, and adding it again changes the level.
+
+## Design decisions
+
+- **Pure functions, no side effects.** The reducer doesn't make ids, read the clock, or save anything. The caller passes ids in. That keeps it easy to test, and the API can run the same rules to check what clients send.
+- **Track whose turn it is by id, not position.** Positions change whenever the list is re-sorted or someone joins mid-combat. An id doesn't.
+- **The combatant list is always kept sorted**, so screens can just render it.
+- **Actions that don't apply are ignored, not errors.** An unknown id or "next turn" before combat starts returns the same state object. Reducers shouldn't throw, and React skips re-rendering when the state object hasn't changed.
+- **Bad numbers are fixed, not rejected.** HP is kept between 0 and max HP, and decimals are dropped. A `NaN` from an empty text field leaves the old value in place.
+- **Fully deterministic tie-breaks**, so the DM's device and a player's device always show the same order once syncing exists.
+- **Text is compared by character code, not `localeCompare`**, because locale rules can differ between phones, browsers and Node.
+
+## Not handled yet
+
+- Death saving throws, instant death from massive damage, and concentration checks.
+- Exhaustion side effects (for example, halved max HP at level 4). The descriptions follow the 2014 rules; the 2024 rules work differently.
+- Conditions that end automatically after a number of rounds.
+- Rolling initiative.

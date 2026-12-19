@@ -32,6 +32,12 @@ Old Vite app:
 npm run web
 ```
 
+Run the tests:
+
+```bash
+npm test
+```
+
 Typecheck everything:
 
 ```bash
