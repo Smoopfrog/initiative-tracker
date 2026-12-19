@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import {
+  charactersNotInEncounter,
+  combatantFromCharacter,
+  initialRosterState,
+  parseCharacterForm,
+  rosterReducer,
+  type Character,
+  type RosterAction,
+} from "./character";
+import { createCombatant } from "./combatant";
+
+const run = (actions: RosterAction[]) => actions.reduce(rosterReducer, initialRosterState);
+
+const pip: Character = { id: "pip", name: "Pip", ac: 15, maxHp: 27, initiativeBonus: 4 };
+const thorin: Character = { id: "thorin", name: "Thorin", ac: 18, maxHp: 44, initiativeBonus: 0 };
+
+describe("rosterReducer", () => {
+  it("adds characters, sorted by name ignoring capitals", () => {
+    const state = run([
+      { type: "addCharacter", character: thorin },
+      { type: "addCharacter", character: { ...pip, name: "pip" } },
+    ]);
+
+    expect(state.characters.map((c) => c.name)).toEqual(["pip", "Thorin"]);
+  });
+
+  it("ignores a repeated id or an empty name", () => {
+    const state = run([{ type: "addCharacter", character: pip }]);
+
+    expect(rosterReducer(state, { type: "addCharacter", character: pip })).toBe(state);
+    expect(
+      rosterReducer(state, { type: "addCharacter", character: { ...thorin, name: "  " } })
+    ).toBe(state);
+  });
+
+  it("keeps numbers valid", () => {
+    const [character] = run([
+      { type: "addCharacter", character: { ...pip, ac: -3, maxHp: 0, initiativeBonus: 2.7 } },
+    ]).characters;
+
+    expect(character).toMatchObject({ ac: 0, maxHp: 1, initiativeBonus: 2 });
+  });
+
+  it("updates a character, ignoring bad numbers and an empty name", () => {
+    const state = run([{ type: "addCharacter", character: pip }]);
+
+    expect(
+      rosterReducer(state, { type: "updateCharacter", id: "pip", changes: { ac: 16, maxHp: NaN } })
+        .characters[0]
+    ).toMatchObject({ ac: 16, maxHp: 27 });
+    expect(rosterReducer(state, { type: "updateCharacter", id: "pip", changes: { name: "" } })).toBe(
+      state
+    );
+  });
+
+  it("removes a character", () => {
+    const state = run([
+      { type: "addCharacter", character: pip },
+      { type: "removeCharacter", id: "pip" },
+    ]);
+
+    expect(state.characters).toEqual([]);
+  });
+
+  it("returns the same state for unknown ids", () => {
+    const state = run([{ type: "addCharacter", character: pip }]);
+
+    expect(rosterReducer(state, { type: "removeCharacter", id: "nobody" })).toBe(state);
+    expect(rosterReducer(state, { type: "updateCharacter", id: "nobody", changes: { ac: 1 } })).toBe(
+      state
+    );
+  });
+});
+
+describe("adding the party to an encounter", () => {
+  it("makes a full-HP player character linked to the roster", () => {
+    expect(combatantFromCharacter(pip, "c1")).toEqual({
+      id: "c1",
+      characterId: "pip",
+      name: "Pip",
+      kind: "pc",
+      initiative: 0,
+      initiativeBonus: 4,
+      ac: 15,
+      maxHp: 27,
+      hp: 27,
+    });
+  });
+
+  it("skips characters already in the encounter", () => {
+    const combatants = [
+      createCombatant(combatantFromCharacter(pip, "c1")),
+      createCombatant({ id: "goblin", name: "Goblin" }),
+    ];
+
+    expect(charactersNotInEncounter([pip, thorin], combatants)).toEqual([thorin]);
+  });
+});
+
+describe("parseCharacterForm", () => {
+  it("parses a valid form", () => {
+    expect(parseCharacterForm({ name: " Pip ", initiativeBonus: "+4", ac: "15", maxHp: "27" })).toEqual({
+      ok: true,
+      values: { name: "Pip", initiativeBonus: 4, ac: 15, maxHp: 27 },
+    });
+  });
+
+  it("returns only the errors that apply", () => {
+    expect(parseCharacterForm({ name: "", initiativeBonus: "", ac: "x", maxHp: "0" })).toEqual({
+      ok: false,
+      errors: { name: "Enter a name", ac: "Enter a whole number", maxHp: "Must be at least 1" },
+    });
+  });
+});
