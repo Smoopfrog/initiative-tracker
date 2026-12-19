@@ -32,3 +32,13 @@ export {
   type EncounterAction,
   type EncounterState,
 } from "./encounter";
+export {
+  combatantToForm,
+  emptyCombatantForm,
+  parseCombatantForm,
+  parseWholeNumber,
+  type CombatantFormErrors,
+  type CombatantFormResult,
+  type CombatantFormValues,
+  type ParsedCombatantForm,
+} from "./combatantForm";
