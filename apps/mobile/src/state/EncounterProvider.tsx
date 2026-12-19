@@ -11,13 +11,13 @@ import {
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import {
   encounterReducer,
+  initialEncounterState,
   type EncounterAction,
   type EncounterState,
 } from "@initiative/shared";
 import { colors } from "@/constants/theme";
 import { asyncStorageEncounterStore } from "@/storage/asyncStorageEncounterStore";
 import type { EncounterStore } from "@/storage/encounterStore";
-import { createDemoEncounter } from "./demoEncounter";
 
 interface EncounterContextValue {
   state: EncounterState;
@@ -53,7 +53,7 @@ export function EncounterProvider({
       })
       .then((saved) => {
         if (!cancelled) {
-          setLoaded(saved ?? createDemoEncounter());
+          setLoaded(saved ?? initialEncounterState);
         }
       });
 

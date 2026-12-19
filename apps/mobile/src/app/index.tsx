@@ -5,6 +5,7 @@ import { Button } from "@/components/Button";
 import { CombatantCard } from "@/components/CombatantCard";
 import { TurnControls } from "@/components/TurnControls";
 import { colors, spacing } from "@/constants/theme";
+import { demoEncounterActions } from "@/state/demoEncounter";
 import { useEncounter } from "@/state/EncounterProvider";
 
 export default function EncounterScreen() {
@@ -46,6 +47,11 @@ export default function EncounterScreen() {
           <View style={styles.empty}>
             <Text style={styles.emptyText}>No combatants yet.</Text>
             <Button label="Add combatant" onPress={() => router.push("/combatant/new")} />
+            <Button
+              label="Load demo encounter"
+              variant="secondary"
+              onPress={() => demoEncounterActions.forEach(dispatch)}
+            />
           </View>
         }
       />
