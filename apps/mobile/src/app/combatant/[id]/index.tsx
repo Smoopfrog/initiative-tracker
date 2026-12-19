@@ -5,6 +5,7 @@ import { combatantToForm, type Combatant } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { CombatantForm, useCombatantForm } from "@/components/CombatantForm";
 import { HpAdjuster } from "@/components/HpAdjuster";
+import { MissingCombatant } from "@/components/MissingCombatant";
 import { colors, spacing } from "@/constants/theme";
 import { useEncounter } from "@/state/EncounterProvider";
 import { closeModal } from "@/utils/navigation";
@@ -15,12 +16,7 @@ export default function EditCombatantScreen() {
   const combatant = state.combatants.find((c) => c.id === id);
 
   if (!combatant) {
-    return (
-      <View style={styles.missing}>
-        <Text style={styles.missingText}>This combatant isn&apos;t in the encounter.</Text>
-        <Button label="Back to encounter" variant="secondary" onPress={closeModal} />
-      </View>
-    );
+    return <MissingCombatant />;
   }
 
   // Keyed by id so the form starts fresh for each combatant.
@@ -87,13 +83,4 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.xl },
   section: { gap: spacing.lg },
   heading: { fontSize: 20, fontWeight: "700", color: colors.text },
-  missing: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.lg,
-    padding: spacing.lg,
-    backgroundColor: colors.background,
-  },
-  missingText: { fontSize: 16, color: colors.textMuted },
 });
