@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addCondition,
   createCombatant,
+  customConditionSuggestions,
   removeCondition,
   updateCombatant,
 } from "./combatant";
@@ -123,11 +124,11 @@ describe("conditions", () => {
 
   it("keeps Exhaustion between 1 and 6", () => {
     expect(
-      addCondition(goblin(), { name: "Exhaustion", level: 9 }).conditions[0].level
-    ).toBe(6);
+      addCondition(goblin(), { name: "Exhaustion", level: 9 }).conditions[0]
+    ).toEqual({ name: "Exhaustion", level: 6 });
     expect(
-      addCondition(goblin(), { name: "Exhaustion", level: 0 }).conditions[0].level
-    ).toBe(1);
+      addCondition(goblin(), { name: "Exhaustion", level: 0 }).conditions[0]
+    ).toEqual({ name: "Exhaustion", level: 1 });
   });
 
   it("removes a condition", () => {
@@ -140,5 +141,90 @@ describe("conditions", () => {
     const combatant = goblin();
 
     expect(removeCondition(combatant, "Prone")).toBe(combatant);
+  });
+});
+
+describe("custom conditions", () => {
+  it("adds a custom condition with a note", () => {
+    expect(
+      addCondition(goblin(), { custom: true, name: "Hunter's Mark", note: "from Pip" }).conditions
+    ).toEqual([{ custom: true, name: "Hunter's Mark", note: "from Pip" }]);
+  });
+
+  it("tidies spaces and drops an empty note", () => {
+    expect(
+      addCondition(goblin(), { custom: true, name: "  Blessed   by  Lyra ", note: "   " })
+        .conditions
+    ).toEqual([{ custom: true, name: "Blessed by Lyra" }]);
+  });
+
+  it("caps the name and note length", () => {
+    const [condition] = addCondition(goblin(), {
+      custom: true,
+      name: "x".repeat(50),
+      note: "y".repeat(100),
+    }).conditions;
+
+    expect(condition).toEqual({ custom: true, name: "x".repeat(30), note: "y".repeat(60) });
+  });
+
+  it("ignores a custom condition with no name", () => {
+    const combatant = goblin();
+
+    expect(addCondition(combatant, { custom: true, name: "   " })).toBe(combatant);
+  });
+
+  it("turns a custom condition named after a standard one into the standard one", () => {
+    expect(addCondition(goblin(), { custom: true, name: "prone" }).conditions).toEqual([
+      { name: "Prone" },
+    ]);
+  });
+
+  it("treats names that differ only in capitals as the same condition", () => {
+    const blessed = addCondition(goblin(), { custom: true, name: "Blessed" });
+
+    expect(addCondition(blessed, { custom: true, name: "blessed" })).toBe(blessed);
+  });
+
+  it("updates the note instead of adding it twice", () => {
+    const blessed = addCondition(goblin(), { custom: true, name: "Blessed", note: "1 min" });
+
+    expect(
+      addCondition(blessed, { custom: true, name: "Blessed", note: "from Lyra" }).conditions
+    ).toEqual([{ custom: true, name: "Blessed", note: "from Lyra" }]);
+  });
+
+  it("removes a custom condition, ignoring capitals", () => {
+    const blessed = addCondition(goblin(), { custom: true, name: "Blessed" });
+
+    expect(removeCondition(blessed, "BLESSED").conditions).toEqual([]);
+  });
+});
+
+describe("customConditionSuggestions", () => {
+  const withConditions = (id: string, names: string[]) =>
+    names.reduce(
+      (combatant, name) => addCondition(combatant, { custom: true, name }),
+      createCombatant({ id, name: id })
+    );
+
+  it("lists each custom condition in the encounter once, sorted by name", () => {
+    const combatants = [
+      withConditions("a", ["Hasted", "blessed"]),
+      withConditions("b", ["Blessed"]),
+      addCondition(goblin(), { name: "Prone" }),
+    ];
+
+    expect(customConditionSuggestions(combatants).map((c) => c.name)).toEqual([
+      "blessed",
+      "Hasted",
+    ]);
+  });
+
+  it("leaves out ones the target already has", () => {
+    const a = withConditions("a", ["Blessed", "Hasted"]);
+    const b = withConditions("b", ["Blessed"]);
+
+    expect(customConditionSuggestions([a, b], b).map((c) => c.name)).toEqual(["Hasted"]);
   });
 });

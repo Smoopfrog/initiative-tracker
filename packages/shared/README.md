@@ -50,6 +50,8 @@ dispatch({ type: "nextTurn" });
 
 **Conditions**: adding a condition twice does nothing. Exhaustion stores a level from 1 to 6, and adding it again changes the level.
 
+**Custom conditions** (Blessed, Hunter's Mark, Concentrating): a name of up to 30 characters and an optional note of up to 60. Names are matched without caring about capitals, so "bless" and "Bless" are the same condition, and adding one again updates its note. A custom condition named after a standard one ("prone") is stored as the standard one. `customConditionSuggestions` lists the custom conditions already used in the encounter, for quick reuse.
+
 ## Design decisions
 
 - **Pure functions, no side effects.** The reducer doesn't make ids, read the clock, or save anything. The caller passes ids in. That keeps it easy to test, and the API can run the same rules to check what clients send.

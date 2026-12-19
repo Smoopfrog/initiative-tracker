@@ -1,6 +1,6 @@
 import { FlatList, StyleSheet } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
-import { dndConditions } from "@initiative/shared";
+import { dndConditions, isCustomCondition, type StandardCondition } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { ConditionRow } from "@/components/ConditionRow";
 import { ExhaustionLevel } from "@/components/ExhaustionLevel";
@@ -33,7 +33,9 @@ export default function ConditionsScreen() {
         data={dndConditions}
         keyExtractor={(condition) => condition.name}
         renderItem={({ item }) => {
-          const active = combatant.conditions.find((c) => c.name === item.name);
+          const active = combatant.conditions.find(
+            (c): c is StandardCondition => !isCustomCondition(c) && c.name === item.name
+          );
 
           return (
             <ConditionRow

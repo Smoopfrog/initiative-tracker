@@ -1,13 +1,25 @@
-import type { DndConditionName } from "./conditions";
+import { DND_CONDITION_NAMES, type DndConditionName } from "./conditions";
 import { clamp, toInt } from "./numbers";
 
 export type CombatantKind = "pc" | "npc";
 
-export interface ActiveCondition {
+/** One of the 15 conditions from the rules. */
+export interface StandardCondition {
   name: DndConditionName;
   /** Only used by Exhaustion, from 1 to MAX_EXHAUSTION_LEVEL. */
   level?: number;
+  custom?: never;
 }
+
+/** Anything else the table tracks, like Blessed, Hasted or Hunter's Mark. */
+export interface CustomCondition {
+  custom: true;
+  name: string;
+  /** Optional detail, like "from Lyra" or "+1d4 to attacks". */
+  note?: string;
+}
+
+export type ActiveCondition = StandardCondition | CustomCondition;
 
 /** A creature taking part in an encounter. */
 export interface Combatant {
@@ -93,46 +105,118 @@ export function updateCombatant(
   return normalizeCombatant({ ...combatant, ...validChanges });
 }
 
+export const MAX_CUSTOM_NAME_LENGTH = 30;
+export const MAX_CUSTOM_NOTE_LENGTH = 60;
+
+export function isCustomCondition(condition: ActiveCondition): condition is CustomCondition {
+  return condition.custom === true;
+}
+
+/** Condition names are matched without caring about capitals: "bless" and "Bless" are the same. */
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+const standardNameFor = (name: string) =>
+  DND_CONDITION_NAMES.find((standard) => sameName(standard, name));
+
+/** Trims, collapses spaces and caps the length. */
+const cleanText = (text: string, maxLength: number) =>
+  text.trim().replace(/\s+/g, " ").slice(0, maxLength).trim();
+
 /**
- * Adds a condition. Adding a condition the combatant already has does nothing,
- * except for Exhaustion, where it sets the new level.
+ * Tidies a condition before it's stored. A custom condition named after a
+ * standard one ("prone") becomes that standard condition. Returns null for a
+ * custom condition with no name.
  */
-export function addCondition(
-  combatant: Combatant,
-  condition: ActiveCondition
-): Combatant {
-  const next: ActiveCondition =
-    condition.name === "Exhaustion"
+export function normalizeCondition(condition: ActiveCondition): ActiveCondition | null {
+  if (!isCustomCondition(condition)) {
+    return condition.name === "Exhaustion"
       ? {
           name: condition.name,
           level: clamp(toInt(condition.level ?? 1, 1), 1, MAX_EXHAUSTION_LEVEL),
         }
       : { name: condition.name };
+  }
 
-  const existing = combatant.conditions.find((c) => c.name === next.name);
+  const name = cleanText(condition.name, MAX_CUSTOM_NAME_LENGTH);
 
-  if (existing && existing.level === next.level) {
+  if (!name) {
+    return null;
+  }
+
+  const standard = standardNameFor(name);
+
+  if (standard) {
+    return normalizeCondition({ name: standard });
+  }
+
+  const note = cleanText(condition.note ?? "", MAX_CUSTOM_NOTE_LENGTH);
+
+  return note ? { custom: true, name, note } : { custom: true, name };
+}
+
+const isSameCondition = (a: ActiveCondition, b: ActiveCondition) =>
+  isCustomCondition(a) && isCustomCondition(b)
+    ? sameName(a.name, b.name) && a.note === b.note
+    : !isCustomCondition(a) && !isCustomCondition(b) && a.name === b.name && a.level === b.level;
+
+/**
+ * Adds a condition. If the combatant already has one with that name, it's
+ * replaced, which is how Exhaustion's level and a custom condition's note
+ * change. Adding an identical condition does nothing.
+ */
+export function addCondition(combatant: Combatant, condition: ActiveCondition): Combatant {
+  const next = normalizeCondition(condition);
+
+  if (!next) {
+    return combatant;
+  }
+
+  const existing = combatant.conditions.find((c) => sameName(c.name, next.name));
+
+  if (existing && isSameCondition(existing, next)) {
     return combatant;
   }
 
   return {
     ...combatant,
     conditions: existing
-      ? combatant.conditions.map((c) => (c.name === next.name ? next : c))
+      ? combatant.conditions.map((c) => (c === existing ? next : c))
       : [...combatant.conditions, next],
   };
 }
 
-export function removeCondition(
-  combatant: Combatant,
-  name: DndConditionName
-): Combatant {
-  if (!combatant.conditions.some((c) => c.name === name)) {
+export function removeCondition(combatant: Combatant, name: string): Combatant {
+  if (!combatant.conditions.some((c) => sameName(c.name, name))) {
     return combatant;
   }
 
   return {
     ...combatant,
-    conditions: combatant.conditions.filter((c) => c.name !== name),
+    conditions: combatant.conditions.filter((c) => !sameName(c.name, name)),
   };
+}
+
+/**
+ * Custom conditions used anywhere in the encounter, for quick reuse (Bless on
+ * three players). Leaves out ones `target` already has. Sorted by name.
+ */
+export function customConditionSuggestions(
+  combatants: readonly Combatant[],
+  target?: Combatant
+): CustomCondition[] {
+  const byName = new Map<string, CustomCondition>();
+
+  for (const combatant of combatants) {
+    for (const condition of combatant.conditions) {
+      const key = condition.name.toLowerCase();
+
+      if (isCustomCondition(condition) && !byName.has(key)) {
+        byName.set(key, condition);
+      }
+    }
+  }
+
+  return [...byName.values()]
+    .filter((suggestion) => !target?.conditions.some((c) => sameName(c.name, suggestion.name)))
+    .sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1));
 }

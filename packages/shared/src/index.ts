@@ -5,15 +5,22 @@ export {
   type DndConditionName,
 } from "./conditions";
 export {
+  MAX_CUSTOM_NAME_LENGTH,
+  MAX_CUSTOM_NOTE_LENGTH,
   MAX_EXHAUSTION_LEVEL,
   addCondition,
   createCombatant,
+  customConditionSuggestions,
+  isCustomCondition,
   normalizeCombatant,
+  normalizeCondition,
   removeCondition,
   updateCombatant,
   type ActiveCondition,
   type Combatant,
   type CombatantChanges,
+  type CustomCondition,
+  type StandardCondition,
   type CombatantKind,
   type NewCombatant,
 } from "./combatant";

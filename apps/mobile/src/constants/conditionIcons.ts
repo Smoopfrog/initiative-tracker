@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import type MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import type { DndConditionName } from "@initiative/shared";
+import { isCustomCondition, type ActiveCondition, type DndConditionName } from "@initiative/shared";
 
 type IconName = ComponentProps<typeof MaterialIcons>["name"];
 
@@ -22,3 +22,9 @@ export const conditionIcons: Record<DndConditionName, IconName> = {
   Stunned: "star",
   Unconscious: "bedtime",
 };
+
+/** Custom conditions all share a generic tag icon. */
+export const CUSTOM_CONDITION_ICON: IconName = "label";
+
+export const conditionIcon = (condition: ActiveCondition): IconName =>
+  isCustomCondition(condition) ? CUSTOM_CONDITION_ICON : conditionIcons[condition.name];

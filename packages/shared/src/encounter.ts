@@ -29,7 +29,7 @@ export type EncounterAction =
   | { type: "heal"; id: string; amount: number }
   | { type: "grantTempHp"; id: string; amount: number }
   | { type: "addCondition"; id: string; condition: ActiveCondition }
-  | { type: "removeCondition"; id: string; name: DndConditionName }
+  | { type: "removeCondition"; id: string; name: string }
   | { type: "startCombat" }
   | { type: "nextTurn" }
   | { type: "previousTurn" }
