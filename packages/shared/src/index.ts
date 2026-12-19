@@ -26,6 +26,7 @@ export {
 } from "./hp";
 export { compareTurnOrder, sortByTurnOrder } from "./turnOrder";
 export {
+  canTakeTurn,
   encounterReducer,
   initialEncounterState,
   type EncounterAction,

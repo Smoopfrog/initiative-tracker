@@ -284,3 +284,98 @@ describe("clearNpcs", () => {
     expect(encounterReducer(state, { type: "clearNpcs" })).toBe(state);
   });
 });
+
+describe("skipping downed NPCs", () => {
+  /** Turn order: rogue (18), goblin (12, 0 HP), wizard (5). */
+  const withDownedGoblin = () =>
+    run([{ type: "applyDamage", id: "goblin", amount: 20 }], party());
+
+  it("skips an NPC at 0 HP", () => {
+    const state = run([{ type: "startCombat" }, { type: "nextTurn" }], withDownedGoblin());
+
+    expect(turn(state)).toEqual([1, "wizard"]);
+  });
+
+  it("still gives a PC at 0 HP their turn", () => {
+    const state = run(
+      [
+        { type: "applyDamage", id: "wizard", amount: 20 },
+        { type: "startCombat" },
+        { type: "nextTurn" },
+        { type: "nextTurn" },
+      ],
+      party()
+    );
+
+    expect(turn(state)).toEqual([1, "wizard"]);
+  });
+
+  it("skips a downed NPC going back too", () => {
+    const state = run(
+      [{ type: "startCombat" }, { type: "nextTurn" }, { type: "previousTurn" }],
+      withDownedGoblin()
+    );
+
+    expect(turn(state)).toEqual([1, "rogue"]);
+  });
+
+  it("starts a new round when only downed NPCs are left in this one", () => {
+    const state = run(
+      [
+        { type: "applyDamage", id: "wizard", amount: 20 },
+        { type: "updateCombatant", id: "wizard", changes: { kind: "npc" } },
+        { type: "startCombat" },
+        { type: "nextTurn" },
+      ],
+      withDownedGoblin()
+    );
+
+    expect(turn(state)).toEqual([2, "rogue"]);
+  });
+
+  it("skips a downed NPC at the top when combat starts", () => {
+    const state = run(
+      [
+        { type: "applyDamage", id: "rogue", amount: 20 },
+        { type: "updateCombatant", id: "rogue", changes: { kind: "npc" } },
+        { type: "startCombat" },
+      ],
+      party()
+    );
+
+    expect(turn(state)).toEqual([1, "goblin"]);
+  });
+
+  it("skips a downed NPC when the active combatant is removed", () => {
+    const state = run(
+      [{ type: "startCombat" }, { type: "removeCombatant", id: "rogue" }],
+      withDownedGoblin()
+    );
+
+    expect(turn(state)).toEqual([1, "wizard"]);
+  });
+
+  it("gives the turn back once a downed NPC is healed", () => {
+    const state = run(
+      [
+        { type: "heal", id: "goblin", amount: 1 },
+        { type: "startCombat" },
+        { type: "nextTurn" },
+      ],
+      withDownedGoblin()
+    );
+
+    expect(turn(state)).toEqual([1, "goblin"]);
+  });
+
+  it("still moves through turns if every combatant is a downed NPC", () => {
+    const state = run([
+      { type: "addCombatant", combatant: { id: "a", name: "A", initiative: 10, hp: 0, maxHp: 5 } },
+      { type: "addCombatant", combatant: { id: "b", name: "B", initiative: 5, hp: 0, maxHp: 5 } },
+      { type: "startCombat" },
+      { type: "nextTurn" },
+    ]);
+
+    expect(turn(state)).toEqual([1, "b"]);
+  });
+});

@@ -95,7 +95,13 @@ export function encounterReducer(
         return state;
       }
 
-      return { ...state, round: 1, activeCombatantId: state.combatants[0].id };
+      const first = findTurn(state.combatants, -1, 1);
+
+      return {
+        ...state,
+        round: 1,
+        activeCombatantId: first ? state.combatants[first.index].id : null,
+      };
     }
 
     case "nextTurn":
@@ -123,43 +129,86 @@ function activeIndex(state: EncounterState): number {
   return state.combatants.findIndex((c) => c.id === state.activeCombatantId);
 }
 
+/**
+ * Whether a combatant gets a turn. NPCs at 0 HP are skipped; player characters
+ * at 0 HP still get their turn, because that's when they roll death saves.
+ */
+export function canTakeTurn(combatant: Combatant): boolean {
+  return combatant.kind === "pc" || combatant.hp > 0;
+}
+
+interface TurnPosition {
+  index: number;
+  /** True if the search went past the end (or start) of the order. */
+  wrapped: boolean;
+}
+
+/** Walks the order from `from` and returns the first combatant `accept` allows. */
+function step(
+  combatants: readonly Combatant[],
+  from: number,
+  direction: 1 | -1,
+  accept: (combatant: Combatant) => boolean
+): TurnPosition | null {
+  const count = combatants.length;
+
+  for (let distance = 1; distance <= count; distance++) {
+    const raw = from + direction * distance;
+    const index = ((raw % count) + count) % count;
+
+    if (accept(combatants[index])) {
+      return { index, wrapped: raw < 0 || raw >= count };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Finds whose turn comes next (or before) in that direction. Skips combatants
+ * who can't take a turn, unless nobody can, so combat never gets stuck.
+ */
+function findTurn(
+  combatants: readonly Combatant[],
+  from: number,
+  direction: 1 | -1,
+  allowed: (combatant: Combatant) => boolean = () => true
+): TurnPosition | null {
+  return (
+    step(combatants, from, direction, (c) => allowed(c) && canTakeTurn(c)) ??
+    step(combatants, from, direction, allowed)
+  );
+}
+
 function nextTurn(state: EncounterState): EncounterState {
   const index = activeIndex(state);
+  const next = state.round > 0 && index !== -1 && findTurn(state.combatants, index, 1);
 
-  if (state.round === 0 || index === -1) {
+  if (!next) {
     return state;
   }
 
-  const nextIndex = (index + 1) % state.combatants.length;
-
   return {
     ...state,
-    activeCombatantId: state.combatants[nextIndex].id,
-    round: nextIndex === 0 ? state.round + 1 : state.round,
+    activeCombatantId: state.combatants[next.index].id,
+    round: next.wrapped ? state.round + 1 : state.round,
   };
 }
 
 function previousTurn(state: EncounterState): EncounterState {
   const index = activeIndex(state);
+  const previous =
+    state.round > 0 && index !== -1 && findTurn(state.combatants, index, -1);
 
-  if (state.round === 0 || index === -1) {
-    return state;
-  }
-
-  if (index > 0) {
-    return { ...state, activeCombatantId: state.combatants[index - 1].id };
-  }
-
-  // At the top of the order: go back to the end of the previous round,
-  // unless this is already the very first turn.
-  if (state.round === 1) {
+  // Going back past the top of round 1 would be before combat started.
+  if (!previous || (previous.wrapped && state.round === 1)) {
     return state;
   }
 
   return {
     ...state,
-    activeCombatantId: state.combatants[state.combatants.length - 1].id,
-    round: state.round - 1,
+    activeCombatantId: state.combatants[previous.index].id,
+    round: previous.wrapped ? state.round - 1 : state.round,
   };
 }
 
@@ -188,8 +237,8 @@ function updateOne(
 
 /**
  * Removes combatants. If the active combatant is removed, the turn passes to
- * the next remaining combatant in order, starting a new round if that wraps
- * around. Removing everyone ends combat.
+ * the next remaining combatant who can take a turn, starting a new round if
+ * that wraps around. Removing everyone ends combat.
  */
 function removeWhere(
   state: EncounterState,
@@ -211,21 +260,13 @@ function removeWhere(
     return { ...state, combatants: remaining };
   }
 
-  const count = state.combatants.length;
+  // `remaining` isn't empty, so someone is always found.
+  const next = findTurn(state.combatants, index, 1, (c) => !shouldRemove(c))!;
 
-  for (let step = 1; step < count; step++) {
-    const candidate = state.combatants[(index + step) % count];
-
-    if (!shouldRemove(candidate)) {
-      return {
-        ...state,
-        combatants: remaining,
-        activeCombatantId: candidate.id,
-        round: index + step >= count ? state.round + 1 : state.round,
-      };
-    }
-  }
-
-  // Unreachable: `remaining` is not empty, so the loop finds someone.
-  return state;
+  return {
+    ...state,
+    combatants: remaining,
+    activeCombatantId: state.combatants[next.index].id,
+    round: next.wrapped ? state.round + 1 : state.round,
+  };
 }

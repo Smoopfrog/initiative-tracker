@@ -42,9 +42,10 @@ dispatch({ type: "nextTurn" });
 **Turn order**: highest initiative first. Ties go to the higher initiative bonus, then player characters before NPCs, then name, then id.
 
 **Turns and rounds**
-- Round 0 means combat hasn't started. `startCombat` gives the top of the order round 1.
+- Round 0 means combat hasn't started. `startCombat` gives the first combatant who can act round 1.
+- **NPCs at 0 HP are skipped.** Player characters at 0 HP still get their turn, because that's when they roll death saves. If every combatant is a downed NPC, turns move normally so combat never gets stuck.
 - Going past the last combatant starts the next round. Going back from the first combatant returns to the end of the previous round, but never before round 1.
-- If the active combatant is removed (for example, killed on their turn), the turn passes to the next one. If that wraps around, a new round starts.
+- If the active combatant is removed (for example, killed on their turn), the turn passes to the next one who can act. If that wraps around, a new round starts.
 - Removing everyone ends combat.
 
 **Conditions**: adding a condition twice does nothing. Exhaustion stores a level from 1 to 6, and adding it again changes the level.
