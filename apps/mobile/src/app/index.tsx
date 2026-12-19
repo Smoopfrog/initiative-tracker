@@ -1,5 +1,6 @@
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import { rollNpcInitiatives } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { CombatantCard } from "@/components/CombatantCard";
 import { TurnControls } from "@/components/TurnControls";
@@ -7,7 +8,9 @@ import { colors, spacing } from "@/constants/theme";
 import { useEncounter } from "@/state/EncounterProvider";
 
 export default function EncounterScreen() {
-  const { state } = useEncounter();
+  const { state, dispatch } = useEncounter();
+  // Rolling everyone mid-fight would reshuffle the order, so this is only offered before combat.
+  const canRollNpcs = state.round === 0 && state.combatants.some((c) => c.kind === "npc");
 
   return (
     <View style={styles.screen}>
@@ -24,6 +27,21 @@ export default function EncounterScreen() {
           />
         )}
         contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          canRollNpcs ? (
+            <Button
+              label="Roll NPC initiative"
+              variant="secondary"
+              accessibilityLabel="Roll initiative for all NPCs"
+              onPress={() =>
+                dispatch({
+                  type: "setInitiatives",
+                  initiatives: rollNpcInitiatives(state.combatants),
+                })
+              }
+            />
+          ) : undefined
+        }
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={styles.emptyText}>No combatants yet.</Text>
