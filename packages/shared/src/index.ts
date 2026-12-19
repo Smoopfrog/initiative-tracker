@@ -82,3 +82,11 @@ export {
   type RosterAction,
   type RosterState,
 } from "./character";
+export {
+  ROSTER_FORMAT_VERSION,
+  deserializeRoster,
+  parseSavedRoster,
+  serializeRoster,
+  type RosterLoadResult,
+  type SavedRoster,
+} from "./savedRoster";

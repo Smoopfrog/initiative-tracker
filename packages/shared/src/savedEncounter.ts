@@ -8,6 +8,7 @@ import {
 import { DND_CONDITION_NAMES, type DndConditionName } from "./conditions";
 import { initialEncounterState, type EncounterState } from "./encounter";
 import { sortByTurnOrder } from "./turnOrder";
+import { isFiniteNumber, isNonEmptyString, isRecord, isWholeNumber, parseJson } from "./validation";
 
 /** Bump this when the saved shape changes, and teach parseSavedEncounter to read the old one. */
 export const SAVE_FORMAT_VERSION = 1;
@@ -33,15 +34,8 @@ export function serializeEncounter(state: EncounterState): string {
 
 /** Reads a saved encounter from text, for example from AsyncStorage. */
 export function deserializeEncounter(text: string): LoadResult {
-  let data: unknown;
-
-  try {
-    data = JSON.parse(text);
-  } catch {
-    return { ok: false, error: "Saved data isn't valid JSON" };
-  }
-
-  return parseSavedEncounter(data);
+  const json = parseJson(text);
+  return json.ok ? parseSavedEncounter(json.data) : json;
 }
 
 /**
@@ -119,7 +113,7 @@ function parseCombatant(raw: unknown): Combatant | null {
   for (const key of ["initiative", "initiativeBonus", "ac", "hp", "maxHp", "tempHp"] as const) {
     const value = raw[key];
 
-    if (typeof value === "number" && Number.isFinite(value)) {
+    if (isFiniteNumber(value)) {
       input[key] = value;
     }
   }
@@ -154,15 +148,6 @@ function parseCondition(raw: unknown): ActiveCondition | null {
     ? { name: raw.name, level: raw.level }
     : { name: raw.name };
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const isNonEmptyString = (value: unknown): value is string =>
-  typeof value === "string" && value.trim() !== "";
-
-const isWholeNumber = (value: unknown): value is number =>
-  typeof value === "number" && Number.isInteger(value);
 
 const isStandardName = (name: string): name is DndConditionName =>
   (DND_CONDITION_NAMES as readonly string[]).includes(name);

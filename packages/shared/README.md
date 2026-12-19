@@ -18,6 +18,8 @@ npm run test:watch -w @initiative/shared
 | `character.ts` | Saved player characters (the party roster) and adding them to an encounter |
 | `dice.ts` | Dice rolls and initiative rolls (1d20 + bonus) |
 | `savedEncounter.ts` | Saving and loading an encounter: a versioned format, checked on load |
+| `savedRoster.ts` | The same for the party roster |
+| `validation.ts` | Small checks for untrusted data, shared by both save formats |
 | `encounter.ts` | `encounterReducer`: every change to an encounter goes through it |
 | `conditions.ts` | The 15 conditions and their descriptions |
 
