@@ -1,13 +1,18 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app";
+import { createTestPool } from "./test/testDatabase";
 
-const app = buildApp();
+const pool = createTestPool();
+const app = buildApp({ pool });
 
 app.get("/boom", async () => {
   throw new Error("secret database details");
 });
 
-afterAll(() => app.close());
+afterAll(async () => {
+  await app.close();
+  await pool.end();
+});
 
 describe("the API", () => {
   it("answers the health check", async () => {

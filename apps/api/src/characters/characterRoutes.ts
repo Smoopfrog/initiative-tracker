@@ -1,0 +1,66 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { App } from "../app";
+import type { Pool } from "../db";
+import { HttpError, notFound } from "../errors";
+import { idParams, maxHpSchema, nameSchema, signedSchema, statSchema } from "../schemas";
+import {
+  deleteCharacter,
+  insertCharacter,
+  listCharacters,
+  updateCharacter,
+} from "./characterRepository";
+
+const details = z.object({
+  name: nameSchema,
+  ac: statSchema,
+  maxHp: maxHpSchema,
+  initiativeBonus: signedSchema,
+});
+
+const createBody = details.extend({
+  /** The app makes ids itself so it can work offline. Left out, the server makes one. */
+  id: z.uuid().optional(),
+  initiativeBonus: signedSchema.default(0),
+});
+
+const updateBody = details
+  .partial()
+  .refine((changes) => Object.keys(changes).length > 0, "Give at least one field to change");
+
+export function characterRoutes(app: App, pool: Pool) {
+  app.get("/characters", async () => ({ characters: await listCharacters(pool) }));
+
+  app.post("/characters", { schema: { body: createBody } }, async (request, reply) => {
+    const { id = randomUUID(), ...values } = request.body;
+    const character = await insertCharacter(pool, { id, ...values });
+
+    if (!character) {
+      throw new HttpError(409, "A character with that id already exists");
+    }
+
+    return reply.code(201).send(character);
+  });
+
+  app.patch(
+    "/characters/:id",
+    { schema: { params: idParams, body: updateBody } },
+    async (request) => {
+      const character = await updateCharacter(pool, request.params.id, request.body);
+
+      if (!character) {
+        throw notFound("Character");
+      }
+
+      return character;
+    }
+  );
+
+  app.delete("/characters/:id", { schema: { params: idParams } }, async (request, reply) => {
+    if (!(await deleteCharacter(pool, request.params.id))) {
+      throw notFound("Character");
+    }
+
+    return reply.code(204).send();
+  });
+}
