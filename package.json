@@ -6,6 +6,7 @@
     "packages/*"
   ],
   "scripts": {
+    "api": "npm run dev -w @initiative/api --",
     "mobile": "npm run start -w @initiative/mobile --",
     "web": "npm run dev -w @initiative/web --",
     "typecheck": "npm run typecheck --workspaces --if-present",
