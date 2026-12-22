@@ -2,8 +2,6 @@
 
 A Node API that keeps the party roster and encounters in PostgreSQL. Built with Fastify, Zod and plain SQL through `pg`.
 
-The mobile app doesn't use it yet; it still saves on the device.
-
 ## Running
 
 You need PostgreSQL running locally. From the repo root:
@@ -24,8 +22,9 @@ Settings are environment variables, all optional:
 |---|---|
 | `DATABASE_URL` | `postgres://localhost:5432/initiative_tracker` |
 | `TEST_DATABASE_URL` | `postgres://localhost:5432/initiative_tracker_test` |
-| `HOST` | `127.0.0.1` (this computer only) |
+| `HOST` | `0.0.0.0` (anything on your network; use `127.0.0.1` for this computer only) |
 | `PORT` | `3000` |
+| `CORS_ORIGINS` | `http://localhost:8081` (web pages allowed to call the API, separated by commas) |
 
 `npm test` creates the test database itself and **wipes it on every run**. It refuses any database whose name doesn't end in `_test`.
 
@@ -34,6 +33,10 @@ Settings are environment variables, all optional:
 | Method and path | What it does |
 |---|---|
 | `GET /health` | Checks that the API can reach the database |
+| `POST /auth/sign-up` | Create an account; returns a token |
+| `POST /auth/sign-in` | Returns a token |
+| `GET /auth/me` | Who the token belongs to |
+| `POST /auth/sign-out` | Cancel the token |
 | `GET /characters` | The party roster, sorted by name |
 | `POST /characters` | Add a character |
 | `PATCH /characters/:id` | Change some of a character's fields |
@@ -43,12 +46,17 @@ Settings are environment variables, all optional:
 | `GET /encounters/:id` | One encounter with its combatants |
 | `POST /encounters/:id/actions` | Change an encounter: `{ "action": { "type": "nextTurn" }, "expectedVersion": 4 }` |
 | `DELETE /encounters/:id` | Delete an encounter |
+| `POST /import` | Move a party and fight saved on a device into the account |
 
+Everything except health, sign-up and sign-in needs an `Authorization: Bearer <token>` header.
 Errors always look like `{ "error": { "message": "…", "issues": […] } }`. `issues` is only there when the input was invalid (400).
 
 ## Database
 
 ```
+users ──< sessions
+users ──< characters, encounters
+
 characters ──< combatants >── encounters
                    │
                    └──< combatant_conditions
@@ -66,10 +74,15 @@ To change the tables, add a new numbered file to [migrations](migrations) and ru
 - **Conditions have their own table** instead of a JSON column, so the database can check them. JSON would be simpler to read and write, but would accept anything.
 - **Combatants copy the character's stats.** Editing or deleting a character doesn't rewrite a fight that's already going.
 - **The database checks the limits too**, such as HP between 0 and max. The API checks first, so these only matter if the API has a bug.
+- **Random session tokens, not JWTs.** Each request looks the token up, which costs one quick query but means signing out really cancels it. A JWT stays valid until it expires.
+- **Passwords use scrypt, tokens use SHA-256.** Passwords are guessable, so their hash has to be slow. Tokens are long and random, so a fast hash is enough.
+- **Someone else's data answers 404, not 403**, so the API doesn't confirm that an id exists.
 - **Plain SQL, no ORM.** There are few queries, and locking and constraints are easier to see in SQL.
 
 ## Not handled yet
 
-- **Sign-in.** Anyone who can reach the API can change everything, which is why it only listens on this computer by default.
+- **HTTPS.** Passwords cross your Wi-Fi unencrypted. Put the API behind HTTPS before using it over the internet.
+- **Limiting sign-in attempts**, password resets, and closing sign-up to strangers on your network.
+- Sharing an encounter between accounts, with DM and player roles.
 - Live updates to other devices.
 - Paging: the lists return everything, which is fine for one group.

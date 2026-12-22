@@ -6,7 +6,7 @@ Tracks initiative, HP, AC and conditions for a D&D party.
 
 ```
 apps/mobile/      Expo app (iOS, Android, web) — the main app going forward
-apps/api/         Node API with PostgreSQL (not used by the app yet)
+apps/api/         Node API with PostgreSQL, used by the Expo app
 apps/web/         Original Vite web app, kept until the Expo app catches up
 packages/shared/  Types, 5e conditions and combat rules shared by every app
 ```
@@ -19,7 +19,17 @@ Install once, from the repo root:
 npm install
 ```
 
-Expo app:
+The API, which the Expo app needs (PostgreSQL must be running locally; see [apps/api/README.md](apps/api/README.md)). Set up the database once, and again when there are new migrations:
+
+```bash
+npm run db:setup
+```
+
+```bash
+npm run api
+```
+
+Expo app, in a second terminal:
 
 ```bash
 npm run mobile
@@ -31,16 +41,6 @@ Old Vite app:
 
 ```bash
 npm run web
-```
-
-API (needs PostgreSQL running locally; see [apps/api/README.md](apps/api/README.md)):
-
-```bash
-npm run db:setup
-```
-
-```bash
-npm run api
 ```
 
 Run the tests (the API's need PostgreSQL too):
@@ -55,20 +55,25 @@ Typecheck everything:
 npm run typecheck
 ```
 
-## Saving
+## Accounts and saving
 
-The Expo app saves two things on the device after every change, so they survive closing the app or reloading the page:
+The Expo app needs the API running. Each person signs in with a username and password, and sees only their own party and encounters.
 
-| What | Key |
-|---|---|
-| The current encounter | `initiative-tracker/encounter` |
-| The party roster (saved player characters) | `initiative-tracker/roster` |
+Changes show on screen at once and are then sent to the API one at a time, in order:
 
-It uses AsyncStorage on iOS and Android and the browser's localStorage on web.
+- **No connection:** a banner appears, and the changes wait and are retried every few seconds. They're only kept in memory, so closing the app before it reconnects loses them.
+- **A retry** includes the encounter's version. If the first try did get through, the API refuses the second, so damage is never applied twice.
+- **A refused change** is undone on its own. Later changes are replayed on top of what the server has now.
 
-Screens never touch storage directly. Each piece of state is a reducer wrapped by `createSavedState` ([apps/mobile/src/state](apps/mobile/src/state)), which loads it at startup and saves every change through a `Store` interface ([apps/mobile/src/storage](apps/mobile/src/storage)). That interface can be swapped for an API-backed store later. The save formats and their checks live in [packages/shared/src/savedEncounter.ts](packages/shared/src/savedEncounter.ts) and [savedRoster.ts](packages/shared/src/savedRoster.ts).
+The logic is in [createSyncedStore.ts](apps/mobile/src/sync/createSyncedStore.ts), which knows nothing about React or HTTP, and [appRemote.ts](apps/mobile/src/state/appRemote.ts), which turns actions into API calls. The party and the encounter share one queue, so a new character always reaches the server before a combatant linked to them.
 
-To start a fight over, use **Clear monsters** (keeps the party) or **Clear everyone** at the bottom of the encounter. If a save can't be read, the app starts empty and keeps the unreadable data under the same key plus `/unreadable`.
+The sign-in token is kept in the iOS Keychain or Android Keystore. On web it's in localStorage, because browsers have nothing safer that scripts can use.
+
+If the device has data saved from before accounts existed, an empty account is offered it after signing in.
+
+### Finding the API
+
+The app uses port 3000 on the computer it was loaded from. To use an API somewhere else, set `EXPO_PUBLIC_API_URL`. On a phone, that means being on the same Wi-Fi as your computer; Expo's `--tunnel` mode only covers the app, not the API.
 
 ## Adding packages to the Expo app
 

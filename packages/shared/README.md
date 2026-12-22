@@ -1,6 +1,6 @@
 # @initiative/shared
 
-Types and combat rules used by every app: the Expo app now, the API later.
+Types and combat rules used by every app: the Expo app and the API.
 Plain TypeScript with no UI imports, so it runs anywhere.
 
 ```bash
