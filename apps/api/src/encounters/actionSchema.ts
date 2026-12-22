@@ -3,9 +3,9 @@ import { z } from "zod";
 import { maxHpSchema, nameSchema, signedSchema, statSchema } from "../schemas";
 
 /** Combatant ids are made by the client and only need to be unique in their encounter. */
-const combatantId = z.string().min(1).max(100);
+export const combatantId = z.string().min(1).max(100);
 
-const condition = z.union([
+export const condition = z.union([
   // Lengths are capped again, more tightly, by the shared rules.
   z.object({ custom: z.literal(true), name: nameSchema, note: z.string().max(200).optional() }),
   z.object({
@@ -15,7 +15,7 @@ const condition = z.union([
   }),
 ]);
 
-const details = z
+export const combatantDetails = z
   .object({
     characterId: z.uuid(),
     name: nameSchema,
@@ -37,10 +37,10 @@ export const actionSchema = z.discriminatedUnion("type", [
   // New combatants start without conditions; those have their own action.
   z.object({
     type: z.literal("addCombatant"),
-    combatant: details.extend({ id: combatantId, name: nameSchema }),
+    combatant: combatantDetails.extend({ id: combatantId, name: nameSchema }),
   }),
   z.object({ type: z.literal("removeCombatant"), ...target }),
-  z.object({ type: z.literal("updateCombatant"), ...target, changes: details }),
+  z.object({ type: z.literal("updateCombatant"), ...target, changes: combatantDetails }),
   z.object({
     type: z.literal("setInitiatives"),
     initiatives: z.record(combatantId, signedSchema),

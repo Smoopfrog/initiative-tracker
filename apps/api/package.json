@@ -12,6 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fastify/cors": "^11.4.3",
     "@initiative/shared": "*",
     "fastify": "^5.12.10",
     "fastify-type-provider-zod": "^7.0.0",

@@ -12,20 +12,20 @@ import {
   updateCharacter,
 } from "./characterRepository";
 
-const details = z.object({
+export const characterDetails = z.object({
   name: nameSchema,
   ac: statSchema,
   maxHp: maxHpSchema,
   initiativeBonus: signedSchema,
 });
 
-const createBody = details.extend({
+const createBody = characterDetails.extend({
   /** The app makes ids itself so it can work offline. Left out, the server makes one. */
   id: z.uuid().optional(),
   initiativeBonus: signedSchema.default(0),
 });
 
-const updateBody = details
+const updateBody = characterDetails
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, "Give at least one field to change");
 

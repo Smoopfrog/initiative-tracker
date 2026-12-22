@@ -1,3 +1,4 @@
+import cors from "@fastify/cors";
 import Fastify, { type FastifyError } from "fastify";
 import {
   hasZodFastifySchemaValidationErrors,
@@ -10,12 +11,15 @@ import { requireUser } from "./auth/requireUser";
 import { characterRoutes } from "./characters/characterRoutes";
 import type { Pool } from "./db";
 import { encounterRoutes } from "./encounters/encounterRoutes";
+import { importRoutes } from "./import/importRoutes";
 
 /** Postgres's code for pointing at a row that doesn't exist, like a deleted character. */
 const FOREIGN_KEY_VIOLATION = "23503";
 
 interface AppOptions {
   pool: Pool;
+  /** Web pages allowed to call the API. The phone app isn't a web page, so it needs no entry. */
+  corsOrigins?: string[];
   logger?: boolean;
 }
 
@@ -25,11 +29,16 @@ const createFastify = (logger: boolean) =>
 export type App = ReturnType<typeof createFastify>;
 
 /** Builds the API without starting it, so tests can call routes without opening a port. */
-export function buildApp({ pool, logger = false }: AppOptions): App {
+export function buildApp({ pool, corsOrigins = [], logger = false }: AppOptions): App {
   const app = createFastify(logger);
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+
+  app.register(cors, {
+    origin: corsOrigins,
+    methods: ["GET", "POST", "PATCH", "DELETE"],
+  });
 
   // Every error has the same shape: { error: { message, issues? } }.
   app.setErrorHandler((error: FastifyError, request, reply) => {
@@ -81,6 +90,7 @@ export function buildApp({ pool, logger = false }: AppOptions): App {
     privateAuthRoutes(signedIn, pool);
     characterRoutes(signedIn, pool);
     encounterRoutes(signedIn, pool);
+    importRoutes(signedIn, pool);
   });
 
   return app;

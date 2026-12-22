@@ -3,7 +3,7 @@ import { config } from "./config";
 import { createPool } from "./db";
 
 const pool = createPool(config.databaseUrl);
-const app = buildApp({ pool, logger: true });
+const app = buildApp({ pool, corsOrigins: config.corsOrigins, logger: true });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, async () => {
