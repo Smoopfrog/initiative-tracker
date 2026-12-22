@@ -42,6 +42,7 @@ function EditCharacter({ character }: { character: Character }) {
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
       <Stack.Screen options={{ title: character.name }} />

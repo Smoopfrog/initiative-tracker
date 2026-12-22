@@ -37,6 +37,7 @@ export default function ConditionsScreen() {
         data={dndConditions}
         keyExtractor={(condition) => condition.name}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
         ListHeaderComponent={
           <CustomConditions

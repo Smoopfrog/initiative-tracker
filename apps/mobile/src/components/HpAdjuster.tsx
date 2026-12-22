@@ -1,5 +1,5 @@
 import { useState, type Dispatch } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   getHpStatus,
   parseWholeNumber,
@@ -30,6 +30,8 @@ export function HpAdjuster({ combatant, dispatch }: HpAdjusterProps) {
 
     dispatch({ type, id: combatant.id, amount });
     setAmountText("");
+    // The iPhone number pad has no key to close it.
+    Keyboard.dismiss();
   };
 
   return (

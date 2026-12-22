@@ -36,7 +36,8 @@ function SignedInApp() {
   // The key starts over with fresh data when a different person signs in.
   return (
     <AppDataProvider key={session.token} session={session}>
-      <Stack>
+      {/* On iOS 26+ the default header is see-through, and screens start underneath it. */}
+      <Stack screenOptions={{ headerTransparent: false }}>
         <Stack.Screen
           name="index"
           options={{

@@ -27,6 +27,7 @@ export default function NewCombatantScreen() {
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
       <CombatantForm form={form} autoFocusName />

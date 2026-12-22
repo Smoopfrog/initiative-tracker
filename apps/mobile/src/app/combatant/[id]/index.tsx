@@ -44,6 +44,7 @@ function EditCombatant({ combatant }: { combatant: Combatant }) {
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
       <Stack.Screen options={{ title: combatant.name }} />

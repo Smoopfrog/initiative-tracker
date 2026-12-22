@@ -27,6 +27,7 @@ export default function NewCharacterScreen() {
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
       <CharacterForm form={form} autoFocusName />
