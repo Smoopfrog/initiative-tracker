@@ -25,29 +25,46 @@ export interface EncounterSummary {
 }
 
 /** Most recently changed first. */
-export async function listEncounters(db: Queryable): Promise<EncounterSummary[]> {
+export async function listEncounters(
+  db: Queryable,
+  ownerId: string
+): Promise<EncounterSummary[]> {
   const { rows } = await db.query<EncounterSummary>(
     `SELECT e.id, e.name, e.round, e.updated_at AS "updatedAt",
             count(c.id)::int AS "combatantCount"
      FROM encounters e
      LEFT JOIN combatants c ON c.encounter_id = e.id
+     WHERE e.owner_id = $1
      GROUP BY e.id
-     ORDER BY e.updated_at DESC, e.id`
+     ORDER BY e.updated_at DESC, e.id`,
+    [ownerId]
   );
   return rows;
 }
 
 /** Returns false if that id is already taken. */
-export async function insertEncounter(db: Queryable, id: string, name: string): Promise<boolean> {
+export async function insertEncounter(
+  db: Queryable,
+  ownerId: string,
+  id: string,
+  name: string
+): Promise<boolean> {
   const { rowCount } = await db.query(
-    "INSERT INTO encounters (id, name) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING",
-    [id, name]
+    "INSERT INTO encounters (id, name, owner_id) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING",
+    [id, name, ownerId]
   );
   return rowCount === 1;
 }
 
-export async function deleteEncounter(db: Queryable, id: string): Promise<boolean> {
-  const { rowCount } = await db.query("DELETE FROM encounters WHERE id = $1", [id]);
+export async function deleteEncounter(
+  db: Queryable,
+  ownerId: string,
+  id: string
+): Promise<boolean> {
+  const { rowCount } = await db.query("DELETE FROM encounters WHERE id = $1 AND owner_id = $2", [
+    id,
+    ownerId,
+  ]);
   return rowCount === 1;
 }
 
@@ -64,12 +81,13 @@ type CombatantRow = Omit<Combatant, "characterId" | "conditions"> & {
 };
 
 /**
- * Loads an encounter. Must run in a transaction: the lock on the encounter's
+ * Loads one of this owner's encounters. Must run in a transaction: the lock on the encounter's
  * row lasts until it ends. "UPDATE" makes other changes wait their turn;
  * "SHARE" only makes sure nothing changes halfway through reading.
  */
 export async function loadEncounter(
   db: Queryable,
+  ownerId: string,
   id: string,
   lock: "SHARE" | "UPDATE"
 ): Promise<Encounter | null> {
@@ -80,8 +98,8 @@ export async function loadEncounter(
     version: number;
   }>(
     `SELECT name, round, active_combatant_id AS "activeCombatantId", version
-     FROM encounters WHERE id = $1 FOR ${lock}`,
-    [id]
+     FROM encounters WHERE id = $1 AND owner_id = $2 FOR ${lock}`,
+    [id, ownerId]
   );
   const row = encounters.rows[0];
 

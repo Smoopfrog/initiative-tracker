@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { encounterReducer, initialEncounterState } from "@initiative/shared";
+import { encounterReducer, initialEncounterState, type EncounterAction } from "@initiative/shared";
 import { z } from "zod";
 import type { App } from "../app";
+import { getUser } from "../auth/requireUser";
+import { ownsCharacter } from "../characters/characterRepository";
 import { withTransaction, type Pool } from "../db";
 import { HttpError, notFound } from "../errors";
 import { idParams, nameSchema } from "../schemas";
@@ -31,13 +33,27 @@ const actionBody = z.object({
   expectedVersion: z.int().min(1).optional(),
 });
 
+/** The party member an action links a combatant to, if it does. */
+function linkedCharacterId(action: EncounterAction): string | undefined {
+  switch (action.type) {
+    case "addCombatant":
+      return action.combatant.characterId;
+    case "updateCombatant":
+      return action.changes.characterId;
+    default:
+      return undefined;
+  }
+}
+
 export function encounterRoutes(app: App, pool: Pool) {
-  app.get("/encounters", async () => ({ encounters: await listEncounters(pool) }));
+  app.get("/encounters", async (request) => ({
+    encounters: await listEncounters(pool, getUser(request).id),
+  }));
 
   app.post("/encounters", { schema: { body: createBody } }, async (request, reply) => {
     const { id = randomUUID(), name } = request.body;
 
-    if (!(await insertEncounter(pool, id, name))) {
+    if (!(await insertEncounter(pool, getUser(request).id, id, name))) {
       throw new HttpError(409, "An encounter with that id already exists");
     }
 
@@ -47,7 +63,7 @@ export function encounterRoutes(app: App, pool: Pool) {
 
   app.get("/encounters/:id", { schema: { params: idParams } }, async (request) => {
     const encounter = await withTransaction(pool, (client) =>
-      loadEncounter(client, request.params.id, "SHARE")
+      loadEncounter(client, getUser(request).id, request.params.id, "SHARE")
     );
 
     if (!encounter) {
@@ -63,9 +79,10 @@ export function encounterRoutes(app: App, pool: Pool) {
     { schema: { params: idParams, body: actionBody } },
     async (request): Promise<Encounter> => {
       const { action, expectedVersion } = request.body;
+      const ownerId = getUser(request).id;
 
       return withTransaction(pool, async (client) => {
-        const encounter = await loadEncounter(client, request.params.id, "UPDATE");
+        const encounter = await loadEncounter(client, ownerId, request.params.id, "UPDATE");
 
         if (!encounter) {
           throw notFound("Encounter");
@@ -73,6 +90,12 @@ export function encounterRoutes(app: App, pool: Pool) {
 
         if (expectedVersion !== undefined && expectedVersion !== encounter.version) {
           throw new HttpError(409, "The encounter has changed. Reload it and try again.");
+        }
+
+        const characterId = linkedCharacterId(action);
+
+        if (characterId && !(await ownsCharacter(client, ownerId, characterId))) {
+          throw new HttpError(409, "That character is no longer in your party");
         }
 
         const state = encounterReducer(encounter.state, action);
@@ -89,7 +112,7 @@ export function encounterRoutes(app: App, pool: Pool) {
   );
 
   app.delete("/encounters/:id", { schema: { params: idParams } }, async (request, reply) => {
-    if (!(await deleteEncounter(pool, request.params.id))) {
+    if (!(await deleteEncounter(pool, getUser(request).id, request.params.id))) {
       throw notFound("Encounter");
     }
 

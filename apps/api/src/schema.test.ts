@@ -5,6 +5,7 @@ import { createTestPool, emptyTables } from "./test/testDatabase";
 
 const pool = createTestPool();
 const encounterId = randomUUID();
+const ownerId = randomUUID();
 
 const addCombatant = (id: string, { hp = 7, maxHp = 7, characterId = null as string | null } = {}) =>
   pool.query(
@@ -23,7 +24,11 @@ const addCondition = (position: number, name: string, custom: boolean, level: nu
 
 beforeEach(async () => {
   await emptyTables(pool);
-  await pool.query("INSERT INTO encounters (id, name) VALUES ($1, 'Ambush')", [encounterId]);
+  await pool.query("INSERT INTO users (id, username, password_hash) VALUES ($1, 'dm', 'x')", [ownerId]);
+  await pool.query("INSERT INTO encounters (id, name, owner_id) VALUES ($1, 'Ambush', $2)", [
+    encounterId,
+    ownerId,
+  ]);
 });
 
 afterAll(() => pool.end());
@@ -67,7 +72,11 @@ describe("database constraints", () => {
 
   it("keeps the combatant but clears its link when a character is deleted", async () => {
     const characterId = randomUUID();
-    await pool.query("INSERT INTO characters VALUES ($1, 'Pip', 15, 27, 4)", [characterId]);
+    await pool.query(
+      `INSERT INTO characters (id, name, ac, max_hp, initiative_bonus, owner_id)
+       VALUES ($1, 'Pip', 15, 27, 4, $2)`,
+      [characterId, ownerId]
+    );
     await addCombatant("pip", { characterId });
     await pool.query("DELETE FROM characters");
 

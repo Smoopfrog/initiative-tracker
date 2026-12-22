@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { App } from "../app";
+import { getUser } from "../auth/requireUser";
 import type { Pool } from "../db";
 import { HttpError, notFound } from "../errors";
 import { idParams, maxHpSchema, nameSchema, signedSchema, statSchema } from "../schemas";
@@ -29,11 +30,13 @@ const updateBody = details
   .refine((changes) => Object.keys(changes).length > 0, "Give at least one field to change");
 
 export function characterRoutes(app: App, pool: Pool) {
-  app.get("/characters", async () => ({ characters: await listCharacters(pool) }));
+  app.get("/characters", async (request) => ({
+    characters: await listCharacters(pool, getUser(request).id),
+  }));
 
   app.post("/characters", { schema: { body: createBody } }, async (request, reply) => {
     const { id = randomUUID(), ...values } = request.body;
-    const character = await insertCharacter(pool, { id, ...values });
+    const character = await insertCharacter(pool, getUser(request).id, { id, ...values });
 
     if (!character) {
       throw new HttpError(409, "A character with that id already exists");
@@ -46,7 +49,12 @@ export function characterRoutes(app: App, pool: Pool) {
     "/characters/:id",
     { schema: { params: idParams, body: updateBody } },
     async (request) => {
-      const character = await updateCharacter(pool, request.params.id, request.body);
+      const character = await updateCharacter(
+        pool,
+        getUser(request).id,
+        request.params.id,
+        request.body
+      );
 
       if (!character) {
         throw notFound("Character");
@@ -57,7 +65,7 @@ export function characterRoutes(app: App, pool: Pool) {
   );
 
   app.delete("/characters/:id", { schema: { params: idParams } }, async (request, reply) => {
-    if (!(await deleteCharacter(pool, request.params.id))) {
+    if (!(await deleteCharacter(pool, getUser(request).id, request.params.id))) {
       throw notFound("Character");
     }
 
