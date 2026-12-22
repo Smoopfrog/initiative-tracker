@@ -1,4 +1,4 @@
-import { createPool } from "../db";
+import { createPool, type Pool } from "../db";
 
 export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? "postgres://localhost:5432/initiative_tracker_test";
@@ -9,3 +9,6 @@ if (!new URL(TEST_DATABASE_URL).pathname.endsWith("_test")) {
 }
 
 export const createTestPool = () => createPool(TEST_DATABASE_URL);
+
+export const emptyTables = (pool: Pool) =>
+  pool.query("TRUNCATE characters, encounters, combatants, combatant_conditions");
