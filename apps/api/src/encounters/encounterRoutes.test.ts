@@ -7,20 +7,22 @@ import {
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
 import { createTestPool, emptyTables } from "../test/testDatabase";
+import { signUpTestUser, type TestUser } from "../test/testUser";
 import type { Encounter } from "./encounterRepository";
 
 const pool = createTestPool();
 const app = buildApp({ pool });
+let user: TestUser;
 const id = randomUUID();
 const characterId = randomUUID();
 
 const send = (action: unknown, expectedVersion?: number) =>
-  app.inject({
+  user.inject({
     method: "POST",
     url: `/encounters/${id}/actions`,
     body: { action, expectedVersion },
   });
-const load = async (): Promise<Encounter> => (await app.inject(`/encounters/${id}`)).json();
+const load = async (): Promise<Encounter> => (await user.inject(`/encounters/${id}`)).json();
 
 const pip: EncounterAction = {
   type: "addCombatant",
@@ -33,12 +35,13 @@ const goblin: EncounterAction = {
 
 beforeEach(async () => {
   await emptyTables(pool);
-  await app.inject({
+  user = await signUpTestUser(app, "dungeon-master");
+  await user.inject({
     method: "POST",
     url: "/characters",
     body: { id: characterId, name: "Pip", ac: 15, maxHp: 27 },
   });
-  await app.inject({ method: "POST", url: "/encounters", body: { id, name: "Ambush" } });
+  await user.inject({ method: "POST", url: "/encounters", body: { id, name: "Ambush" } });
 });
 
 afterAll(async () => {
@@ -50,16 +53,16 @@ describe("encounters", () => {
   it("starts empty, and refuses the same id twice", async () => {
     expect(await load()).toEqual({ id, name: "Ambush", version: 1, state: initialEncounterState });
 
-    const again = await app.inject({ method: "POST", url: "/encounters", body: { id, name: "B" } });
+    const again = await user.inject({ method: "POST", url: "/encounters", body: { id, name: "B" } });
     expect(again.statusCode).toBe(409);
   });
 
   it("lists encounters with how many combatants each has", async () => {
-    await app.inject({ method: "POST", url: "/encounters", body: { name: "Older plans" } });
+    await user.inject({ method: "POST", url: "/encounters", body: { name: "Older plans" } });
     await send(pip);
     await send(goblin);
 
-    const { encounters } = (await app.inject("/encounters")).json();
+    const { encounters } = (await user.inject("/encounters")).json();
     expect(encounters).toMatchObject([
       { name: "Ambush", combatantCount: 2 },
       { name: "Older plans", combatantCount: 0 },
@@ -68,10 +71,10 @@ describe("encounters", () => {
 
   it("deletes an encounter", async () => {
     await send(goblin);
-    const response = await app.inject({ method: "DELETE", url: `/encounters/${id}` });
+    const response = await user.inject({ method: "DELETE", url: `/encounters/${id}` });
 
     expect(response.statusCode).toBe(204);
-    expect((await app.inject(`/encounters/${id}`)).statusCode).toBe(404);
+    expect((await user.inject(`/encounters/${id}`)).statusCode).toBe(404);
     expect((await send(goblin)).statusCode).toBe(404);
   });
 });

@@ -2,14 +2,20 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
 import { createTestPool, emptyTables } from "../test/testDatabase";
+import { signUpTestUser, type TestUser } from "../test/testUser";
 
 const pool = createTestPool();
 const app = buildApp({ pool });
+let user: TestUser;
 const pip = { name: "Pip", ac: 15, maxHp: 27, initiativeBonus: 4 };
 
-const create = (body: object) => app.inject({ method: "POST", url: "/characters", body });
+const create = (body: object) => user.inject({ method: "POST", url: "/characters", body });
 
-beforeEach(() => emptyTables(pool));
+beforeEach(async () => {
+  await emptyTables(pool);
+  user = await signUpTestUser(app, "dungeon-master");
+});
+
 afterAll(async () => {
   await app.close();
   await pool.end();
@@ -24,7 +30,7 @@ describe("characters", () => {
     expect(created.statusCode).toBe(201);
     expect(created.json()).toEqual({ ...pip, name: "pip", id: expect.any(String) });
 
-    const { characters } = (await app.inject("/characters")).json();
+    const { characters } = (await user.inject("/characters")).json();
     expect(characters.map((c: { name: string }) => c.name)).toEqual(["Lyra", "pip", "Thorin"]);
   });
 
@@ -48,7 +54,7 @@ describe("characters", () => {
 
   it("changes only the fields given", async () => {
     const { id } = (await create(pip)).json();
-    const response = await app.inject({
+    const response = await user.inject({
       method: "PATCH",
       url: `/characters/${id}`,
       body: { ac: 16, initiativeBonus: 0 },
@@ -58,7 +64,7 @@ describe("characters", () => {
   });
 
   it("rejects an empty change", async () => {
-    const response = await app.inject({
+    const response = await user.inject({
       method: "PATCH",
       url: `/characters/${randomUUID()}`,
       body: {},
@@ -69,7 +75,7 @@ describe("characters", () => {
 
   it("deletes a character, then answers 404", async () => {
     const { id } = (await create(pip)).json();
-    const remove = () => app.inject({ method: "DELETE", url: `/characters/${id}` });
+    const remove = () => user.inject({ method: "DELETE", url: `/characters/${id}` });
 
     expect((await remove()).statusCode).toBe(204);
     expect((await remove()).statusCode).toBe(404);
@@ -79,6 +85,6 @@ describe("characters", () => {
     const name = "Robert'); DROP TABLE characters;--";
 
     expect((await create({ ...pip, name })).json().name).toBe(name);
-    expect((await app.inject("/characters")).json().characters).toHaveLength(1);
+    expect((await user.inject("/characters")).json().characters).toHaveLength(1);
   });
 });

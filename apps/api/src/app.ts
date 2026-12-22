@@ -5,6 +5,8 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from "fastify-type-provider-zod";
+import { privateAuthRoutes, publicAuthRoutes } from "./auth/authRoutes";
+import { requireUser } from "./auth/requireUser";
 import { characterRoutes } from "./characters/characterRoutes";
 import type { Pool } from "./db";
 import { encounterRoutes } from "./encounters/encounterRoutes";
@@ -70,8 +72,16 @@ export function buildApp({ pool, logger = false }: AppOptions): App {
     return { status: "ok" };
   });
 
-  characterRoutes(app, pool);
-  encounterRoutes(app, pool);
+  app.decorateRequest("user", null);
+  publicAuthRoutes(app, pool);
+
+  // register() makes a separate scope, so requireUser only covers the routes in here.
+  app.register(async (signedIn) => {
+    requireUser(signedIn, pool);
+    privateAuthRoutes(signedIn, pool);
+    characterRoutes(signedIn, pool);
+    encounterRoutes(signedIn, pool);
+  });
 
   return app;
 }
