@@ -7,6 +7,10 @@ import {
 } from "fastify-type-provider-zod";
 import { characterRoutes } from "./characters/characterRoutes";
 import type { Pool } from "./db";
+import { encounterRoutes } from "./encounters/encounterRoutes";
+
+/** Postgres's code for pointing at a row that doesn't exist, like a deleted character. */
+const FOREIGN_KEY_VIOLATION = "23503";
 
 interface AppOptions {
   pool: Pool;
@@ -39,6 +43,12 @@ export function buildApp({ pool, logger = false }: AppOptions): App {
       });
     }
 
+    if (error.code === FOREIGN_KEY_VIOLATION) {
+      return reply
+        .code(409)
+        .send({ error: { message: "That refers to something that no longer exists" } });
+    }
+
     const statusCode = error.statusCode ?? 500;
 
     if (statusCode >= 500) {
@@ -61,6 +71,7 @@ export function buildApp({ pool, logger = false }: AppOptions): App {
   });
 
   characterRoutes(app, pool);
+  encounterRoutes(app, pool);
 
   return app;
 }

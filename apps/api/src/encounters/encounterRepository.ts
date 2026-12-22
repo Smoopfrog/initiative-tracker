@@ -1,0 +1,244 @@
+import {
+  isCustomCondition,
+  sortByTurnOrder,
+  type ActiveCondition,
+  type Combatant,
+  type DndConditionName,
+  type EncounterState,
+} from "@initiative/shared";
+import type { Queryable } from "../db";
+
+export interface Encounter {
+  id: string;
+  name: string;
+  /** Goes up by one with every change. */
+  version: number;
+  state: EncounterState;
+}
+
+export interface EncounterSummary {
+  id: string;
+  name: string;
+  round: number;
+  combatantCount: number;
+  updatedAt: Date;
+}
+
+/** Most recently changed first. */
+export async function listEncounters(db: Queryable): Promise<EncounterSummary[]> {
+  const { rows } = await db.query<EncounterSummary>(
+    `SELECT e.id, e.name, e.round, e.updated_at AS "updatedAt",
+            count(c.id)::int AS "combatantCount"
+     FROM encounters e
+     LEFT JOIN combatants c ON c.encounter_id = e.id
+     GROUP BY e.id
+     ORDER BY e.updated_at DESC, e.id`
+  );
+  return rows;
+}
+
+/** Returns false if that id is already taken. */
+export async function insertEncounter(db: Queryable, id: string, name: string): Promise<boolean> {
+  const { rowCount } = await db.query(
+    "INSERT INTO encounters (id, name) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING",
+    [id, name]
+  );
+  return rowCount === 1;
+}
+
+export async function deleteEncounter(db: Queryable, id: string): Promise<boolean> {
+  const { rowCount } = await db.query("DELETE FROM encounters WHERE id = $1", [id]);
+  return rowCount === 1;
+}
+
+interface ConditionRow {
+  name: string;
+  custom: boolean;
+  level: number | null;
+  note: string | null;
+}
+
+type CombatantRow = Omit<Combatant, "characterId" | "conditions"> & {
+  characterId: string | null;
+  conditions: ConditionRow[];
+};
+
+/**
+ * Loads an encounter. Must run in a transaction: the lock on the encounter's
+ * row lasts until it ends. "UPDATE" makes other changes wait their turn;
+ * "SHARE" only makes sure nothing changes halfway through reading.
+ */
+export async function loadEncounter(
+  db: Queryable,
+  id: string,
+  lock: "SHARE" | "UPDATE"
+): Promise<Encounter | null> {
+  const encounters = await db.query<{
+    name: string;
+    round: number;
+    activeCombatantId: string | null;
+    version: number;
+  }>(
+    `SELECT name, round, active_combatant_id AS "activeCombatantId", version
+     FROM encounters WHERE id = $1 FOR ${lock}`,
+    [id]
+  );
+  const row = encounters.rows[0];
+
+  if (!row) {
+    return null;
+  }
+
+  // One query for every combatant and their conditions, not one per combatant.
+  const combatants = await db.query<CombatantRow>(
+    `SELECT c.id, c.character_id AS "characterId", c.name, c.kind, c.initiative,
+            c.initiative_bonus AS "initiativeBonus", c.ac, c.hp, c.max_hp AS "maxHp",
+            c.temp_hp AS "tempHp",
+            COALESCE(
+              json_agg(
+                json_build_object('name', cc.name, 'custom', cc.custom, 'level', cc.level, 'note', cc.note)
+                ORDER BY cc.position
+              ) FILTER (WHERE cc.name IS NOT NULL),
+              '[]'
+            ) AS conditions
+     FROM combatants c
+     LEFT JOIN combatant_conditions cc
+       ON cc.encounter_id = c.encounter_id AND cc.combatant_id = c.id
+     WHERE c.encounter_id = $1
+     GROUP BY c.encounter_id, c.id`,
+    [id]
+  );
+
+  return {
+    id,
+    name: row.name,
+    version: row.version,
+    state: {
+      combatants: sortByTurnOrder(combatants.rows.map(toCombatant)),
+      round: row.round,
+      activeCombatantId: row.activeCombatantId,
+    },
+  };
+}
+
+function toCombatant({ characterId, conditions, ...rest }: CombatantRow): Combatant {
+  return {
+    ...rest,
+    ...(characterId === null ? {} : { characterId }),
+    conditions: conditions.map(toCondition),
+  };
+}
+
+function toCondition({ name, custom, level, note }: ConditionRow): ActiveCondition {
+  if (custom) {
+    return note === null ? { custom, name } : { custom, name, note };
+  }
+
+  // Standard names were checked before they were saved.
+  const standardName = name as DndConditionName;
+  return level === null ? { name: standardName } : { name: standardName, level };
+}
+
+/**
+ * Saves the difference between two states and returns the new version. The
+ * reducer keeps the same object for combatants it didn't change, so comparing
+ * with === finds exactly the ones to write.
+ */
+export async function saveEncounterChanges(
+  db: Queryable,
+  id: string,
+  before: EncounterState,
+  after: EncounterState
+): Promise<number> {
+  const remainingIds = after.combatants.map((c) => c.id);
+
+  if (before.combatants.some((c) => !remainingIds.includes(c.id))) {
+    await db.query("DELETE FROM combatants WHERE encounter_id = $1 AND id <> ALL ($2::text[])", [
+      id,
+      remainingIds,
+    ]);
+  }
+
+  const previous = new Map(before.combatants.map((c) => [c.id, c]));
+
+  for (const combatant of after.combatants) {
+    const old = previous.get(combatant.id);
+
+    if (combatant === old) {
+      continue;
+    }
+
+    await saveCombatant(db, id, combatant);
+
+    if (combatant.conditions !== old?.conditions) {
+      await saveConditions(db, id, combatant);
+    }
+  }
+
+  const { rows } = await db.query<{ version: number }>(
+    `UPDATE encounters
+     SET round = $2, active_combatant_id = $3, version = version + 1, updated_at = now()
+     WHERE id = $1
+     RETURNING version`,
+    [id, after.round, after.activeCombatantId]
+  );
+  return rows[0].version;
+}
+
+async function saveCombatant(db: Queryable, encounterId: string, c: Combatant) {
+  await db.query(
+    `INSERT INTO combatants
+       (encounter_id, id, character_id, name, kind, initiative, initiative_bonus, ac, hp, max_hp, temp_hp)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     ON CONFLICT (encounter_id, id) DO UPDATE SET
+       character_id = EXCLUDED.character_id,
+       name = EXCLUDED.name,
+       kind = EXCLUDED.kind,
+       initiative = EXCLUDED.initiative,
+       initiative_bonus = EXCLUDED.initiative_bonus,
+       ac = EXCLUDED.ac,
+       hp = EXCLUDED.hp,
+       max_hp = EXCLUDED.max_hp,
+       temp_hp = EXCLUDED.temp_hp`,
+    [
+      encounterId,
+      c.id,
+      c.characterId ?? null,
+      c.name,
+      c.kind,
+      c.initiative,
+      c.initiativeBonus,
+      c.ac,
+      c.hp,
+      c.maxHp,
+      c.tempHp,
+    ]
+  );
+}
+
+/** A combatant has a handful of conditions at most, so replacing them all is simplest. */
+async function saveConditions(db: Queryable, encounterId: string, combatant: Combatant) {
+  await db.query(
+    "DELETE FROM combatant_conditions WHERE encounter_id = $1 AND combatant_id = $2",
+    [encounterId, combatant.id]
+  );
+
+  for (const [position, condition] of combatant.conditions.entries()) {
+    const custom = isCustomCondition(condition);
+
+    await db.query(
+      `INSERT INTO combatant_conditions
+         (encounter_id, combatant_id, position, name, custom, level, note)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        encounterId,
+        combatant.id,
+        position,
+        condition.name,
+        custom,
+        custom ? null : (condition.level ?? null),
+        custom ? (condition.note ?? null) : null,
+      ]
+    );
+  }
+}
