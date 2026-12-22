@@ -34,7 +34,7 @@ export function SignInScreen() {
   const fields = error instanceof ApiError ? error.fields : {};
   const hasFieldErrors = Object.keys(fields).length > 0;
 
-  const submit = async () => {
+  const submit = async (passwordToSend = password) => {
     if (busy) {
       return;
     }
@@ -43,7 +43,7 @@ export function SignInScreen() {
     setError(null);
 
     try {
-      await authenticate(mode, username, password);
+      await authenticate(mode, username, passwordToSend);
     } catch (caught) {
       setError(caught instanceof Error ? caught : new Error("Something went wrong"));
       setBusy(false);
@@ -84,7 +84,8 @@ export function SignInScreen() {
               secureTextEntry
               autoCapitalize="none"
               autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
-              onSubmitEditing={submit}
+              // The state can be a keystroke behind here, which would cut the password short.
+              onSubmitEditing={(event) => submit(event.nativeEvent.text)}
             />
           </View>
           {error && !hasFieldErrors ? (
@@ -97,7 +98,7 @@ export function SignInScreen() {
               At least 8 characters. There&apos;s no password reset yet, so keep it somewhere safe.
             </Text>
           ) : null}
-          <Button label={busy ? "One moment…" : text.submit} onPress={submit} disabled={busy} />
+          <Button label={busy ? "One moment…" : text.submit} onPress={() => submit()} disabled={busy} />
           <Button
             label={text.switchLabel}
             variant="text"

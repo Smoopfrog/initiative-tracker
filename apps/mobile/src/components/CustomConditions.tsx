@@ -33,12 +33,12 @@ export function CustomConditions({ combatant, combatants, dispatch }: CustomCond
   const add = (condition: CustomCondition) =>
     dispatch({ type: "addCondition", id: combatant.id, condition });
 
-  const submit = () => {
+  const submit = (noteToAdd = note) => {
     if (!name.trim()) {
       return;
     }
 
-    add({ custom: true, name, note });
+    add({ custom: true, name, note: noteToAdd });
     setName("");
     setNote("");
   };
@@ -112,13 +112,14 @@ export function CustomConditions({ combatant, combatants, dispatch }: CustomCond
           onChangeText={setNote}
           maxLength={MAX_CUSTOM_NOTE_LENGTH}
           returnKeyType="done"
-          onSubmitEditing={submit}
+          // The state can be a keystroke behind here, which would cut the note short.
+          onSubmitEditing={(event) => submit(event.nativeEvent.text)}
         />
         <Button
           label="Add custom condition"
           variant="secondary"
           disabled={!name.trim()}
-          onPress={submit}
+          onPress={() => submit()}
         />
       </View>
 
