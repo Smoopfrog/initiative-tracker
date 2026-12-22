@@ -89,7 +89,7 @@ export function encounterRoutes(app: App, pool: Pool) {
         }
 
         if (expectedVersion !== undefined && expectedVersion !== encounter.version) {
-          throw new HttpError(409, "The encounter has changed. Reload it and try again.");
+          throw new HttpError(409, "The encounter was changed on another device");
         }
 
         const characterId = linkedCharacterId(action);

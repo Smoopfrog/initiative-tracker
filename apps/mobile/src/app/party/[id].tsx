@@ -6,7 +6,7 @@ import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { MissingItem } from "@/components/MissingItem";
 import { colors, spacing } from "@/constants/theme";
-import { useRoster } from "@/state/RosterProvider";
+import { useRoster } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
 
 export default function EditCharacterScreen() {

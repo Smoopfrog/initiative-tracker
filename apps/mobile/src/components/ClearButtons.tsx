@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { spacing } from "@/constants/theme";
-import { useEncounter } from "@/state/EncounterProvider";
+import { useEncounter } from "@/state/AppDataProvider";
 
 /**
  * Below the combatant list: clear the monsters between fights (the party

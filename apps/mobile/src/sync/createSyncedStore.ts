@@ -1,0 +1,169 @@
+import { ConnectionError } from "@/api/errors";
+
+export interface Remote<State, Action> {
+  load(): Promise<State>;
+  /**
+   * Sends one change and returns the state after it. `isRetry` means an earlier
+   * try got no answer, so the change may already have been made.
+   */
+  send(action: Action, confirmed: State, isRetry: boolean): Promise<State>;
+}
+
+export interface Snapshot<State> {
+  state: State;
+  /** True while changes are waiting because the server can't be reached. */
+  offline: boolean;
+  /** Set when the server refused a change, so it was undone. */
+  problem: string | null;
+}
+
+interface SyncedStoreOptions<State, Action> {
+  initial: State;
+  reducer: (state: State, action: Action) => State;
+  remote: Remote<State, Action>;
+  retryMs?: number;
+}
+
+/**
+ * State that lives on the server but reacts instantly. What's shown is always
+ * the last state the server confirmed, plus the changes it hasn't answered yet.
+ * Those are sent one at a time, in the order they were made.
+ */
+export function createSyncedStore<State, Action>({
+  initial,
+  reducer,
+  remote,
+  retryMs = 5_000,
+}: SyncedStoreOptions<State, Action>) {
+  let confirmed = initial;
+  let pending: Action[] = [];
+  let snapshot: Snapshot<State> = { state: initial, offline: false, problem: null };
+  let sending = false;
+  let isRetry = false;
+  let changeCount = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const listeners = new Set<() => void>();
+
+  function show(changes: Partial<Snapshot<State>>) {
+    if (!stopped) {
+      snapshot = { ...snapshot, ...changes };
+      listeners.forEach((listener) => listener());
+    }
+  }
+
+  async function sendPending() {
+    clearTimeout(retryTimer);
+
+    if (sending || stopped) {
+      return;
+    }
+
+    sending = true;
+
+    while (pending.length > 0 && !stopped) {
+      try {
+        confirmed = await remote.send(pending[0], confirmed, isRetry);
+        isRetry = false;
+        pending = pending.slice(1);
+        show({ state: pending.reduce(reducer, confirmed), offline: false });
+      } catch (error) {
+        if (error instanceof ConnectionError) {
+          isRetry = true;
+          show({ offline: true });
+
+          if (!stopped) {
+            retryTimer = setTimeout(sendPending, retryMs);
+          }
+
+          break;
+        }
+
+        await undoRefused(error);
+      }
+    }
+
+    sending = false;
+  }
+
+  /** Drops only the refused change, and replays the later ones on what the server has now. */
+  async function undoRefused(error: unknown) {
+    isRetry = false;
+    pending = pending.slice(1);
+
+    try {
+      confirmed = await remote.load();
+    } catch {
+      // Carry on from the last confirmed state; the next answer will correct it.
+    }
+
+    show({
+      state: pending.reduce(reducer, confirmed),
+      problem: error instanceof Error ? error.message : "A change couldn't be saved",
+    });
+  }
+
+  return {
+    getSnapshot: () => snapshot,
+
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+
+    dispatch(action: Action) {
+      const state = reducer(snapshot.state, action);
+
+      // Reducers return the same object when an action doesn't apply.
+      if (state === snapshot.state) {
+        return;
+      }
+
+      changeCount += 1;
+      pending = [...pending, action];
+      show({ state });
+      void sendPending();
+    },
+
+    /** Tries waiting changes again now. */
+    retry: () => void sendPending(),
+
+    dismissProblem: () => show({ problem: null }),
+
+    /** Picks up changes made on another device. */
+    async refresh() {
+      if (pending.length > 0) {
+        return sendPending();
+      }
+
+      const countBefore = changeCount;
+
+      try {
+        const latest = await remote.load();
+
+        // If something changed meanwhile, this answer is already out of date.
+        if (countBefore === changeCount) {
+          confirmed = latest;
+          show({ state: latest });
+        }
+      } catch {
+        // Not urgent: the next change or refresh will notice.
+      }
+    },
+
+    /** Only needed after stop(). React may stop and start it again in development. */
+    start() {
+      stopped = false;
+      void sendPending();
+    },
+
+    stop() {
+      stopped = true;
+      clearTimeout(retryTimer);
+    },
+  };
+}
+
+export type SyncedStore<State, Action> = ReturnType<typeof createSyncedStore<State, Action>>;

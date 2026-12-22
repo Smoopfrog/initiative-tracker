@@ -7,7 +7,7 @@ import { CustomConditions } from "@/components/CustomConditions";
 import { ExhaustionLevel } from "@/components/ExhaustionLevel";
 import { MissingItem } from "@/components/MissingItem";
 import { colors, spacing } from "@/constants/theme";
-import { useEncounter } from "@/state/EncounterProvider";
+import { useEncounter } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
 
 /**

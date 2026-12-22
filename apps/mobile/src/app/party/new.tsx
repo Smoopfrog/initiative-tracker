@@ -4,7 +4,7 @@ import { emptyCharacterForm } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
 import { colors, spacing } from "@/constants/theme";
-import { useRoster } from "@/state/RosterProvider";
+import { useRoster } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
 
 export default function NewCharacterScreen() {

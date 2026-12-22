@@ -4,7 +4,7 @@ import { emptyCombatantForm } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { CombatantForm, useCombatantForm } from "@/components/CombatantForm";
 import { colors, spacing } from "@/constants/theme";
-import { useEncounter } from "@/state/EncounterProvider";
+import { useEncounter } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
 
 export default function NewCombatantScreen() {

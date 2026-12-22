@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { encounterReducer } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { colors, spacing } from "@/constants/theme";
-import { useEncounter } from "@/state/EncounterProvider";
+import { useEncounter } from "@/state/AppDataProvider";
 
 /** Round counter and start / previous / next / end buttons, pinned to the bottom. */
 export function TurnControls() {

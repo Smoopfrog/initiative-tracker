@@ -1,7 +1,8 @@
 import { router, Stack } from "expo-router";
+import { AuthProvider, useAuth } from "@/auth/AuthProvider";
+import { SignInScreen } from "@/auth/SignInScreen";
 import { Button } from "@/components/Button";
-import { EncounterProvider } from "@/state/EncounterProvider";
-import { RosterProvider } from "@/state/RosterProvider";
+import { AppDataProvider } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
 
 /**
@@ -14,67 +15,85 @@ function CloseModalButton({ label }: { label: string }) {
 
 export default function RootLayout() {
   return (
-    <RosterProvider>
-      <EncounterProvider>
-        <Stack>
-          <Stack.Screen
-            name="index"
-            options={{
-              title: "Encounter",
-              headerLeft: () => (
-                <Button label="Party" variant="text" onPress={() => router.push("/party")} />
-              ),
-              headerRight: () => (
-                <Button
-                  label="Add"
-                  variant="text"
-                  accessibilityLabel="Add combatant"
-                  onPress={() => router.push("/combatant/new")}
-                />
-              ),
-            }}
-          />
-          <Stack.Screen
-            name="combatant/new"
-            options={{
-              presentation: "modal",
-              title: "Add combatant",
-              headerLeft: () => <CloseModalButton label="Cancel" />,
-            }}
-          />
-          <Stack.Screen
-            name="combatant/[id]/index"
-            options={{ presentation: "modal", headerLeft: () => <CloseModalButton label="Close" /> }}
-          />
-          <Stack.Screen name="combatant/[id]/conditions" options={{ presentation: "modal" }} />
-          <Stack.Screen
-            name="party/index"
-            options={{
-              title: "Party",
-              headerRight: () => (
-                <Button
-                  label="Add"
-                  variant="text"
-                  accessibilityLabel="Add character"
-                  onPress={() => router.push("/party/new")}
-                />
-              ),
-            }}
-          />
-          <Stack.Screen
-            name="party/new"
-            options={{
-              presentation: "modal",
-              title: "Add character",
-              headerLeft: () => <CloseModalButton label="Cancel" />,
-            }}
-          />
-          <Stack.Screen
-            name="party/[id]"
-            options={{ presentation: "modal", headerLeft: () => <CloseModalButton label="Close" /> }}
-          />
-        </Stack>
-      </EncounterProvider>
-    </RosterProvider>
+    <AuthProvider>
+      <SignedInApp />
+    </AuthProvider>
+  );
+}
+
+function SignedInApp() {
+  const { session } = useAuth();
+
+  // Still reading it from the device, which takes a moment.
+  if (session === undefined) {
+    return null;
+  }
+
+  if (session === null) {
+    return <SignInScreen />;
+  }
+
+  // The key starts over with fresh data when a different person signs in.
+  return (
+    <AppDataProvider key={session.token} session={session}>
+      <Stack>
+        <Stack.Screen
+          name="index"
+          options={{
+            title: "Encounter",
+            headerLeft: () => (
+              <Button label="Party" variant="text" onPress={() => router.push("/party")} />
+            ),
+            headerRight: () => (
+              <Button
+                label="Add"
+                variant="text"
+                accessibilityLabel="Add combatant"
+                onPress={() => router.push("/combatant/new")}
+              />
+            ),
+          }}
+        />
+        <Stack.Screen
+          name="combatant/new"
+          options={{
+            presentation: "modal",
+            title: "Add combatant",
+            headerLeft: () => <CloseModalButton label="Cancel" />,
+          }}
+        />
+        <Stack.Screen
+          name="combatant/[id]/index"
+          options={{ presentation: "modal", headerLeft: () => <CloseModalButton label="Close" /> }}
+        />
+        <Stack.Screen name="combatant/[id]/conditions" options={{ presentation: "modal" }} />
+        <Stack.Screen
+          name="party/index"
+          options={{
+            title: "Party",
+            headerRight: () => (
+              <Button
+                label="Add"
+                variant="text"
+                accessibilityLabel="Add character"
+                onPress={() => router.push("/party/new")}
+              />
+            ),
+          }}
+        />
+        <Stack.Screen
+          name="party/new"
+          options={{
+            presentation: "modal",
+            title: "Add character",
+            headerLeft: () => <CloseModalButton label="Cancel" />,
+          }}
+        />
+        <Stack.Screen
+          name="party/[id]"
+          options={{ presentation: "modal", headerLeft: () => <CloseModalButton label="Close" /> }}
+        />
+      </Stack>
+    </AppDataProvider>
   );
 }

@@ -4,16 +4,18 @@ import { Button } from "@/components/Button";
 import { ClearButtons } from "@/components/ClearButtons";
 import { CombatantCard } from "@/components/CombatantCard";
 import { EncounterTools } from "@/components/EncounterTools";
+import { SyncBanner } from "@/components/SyncBanner";
 import { TurnControls } from "@/components/TurnControls";
 import { colors, spacing } from "@/constants/theme";
 import { demoEncounterActions } from "@/state/demoEncounter";
-import { useEncounter } from "@/state/EncounterProvider";
+import { useEncounter } from "@/state/AppDataProvider";
 
 export default function EncounterScreen() {
   const { state, dispatch } = useEncounter();
 
   return (
     <View style={styles.screen}>
+      <SyncBanner />
       <FlatList
         data={state.combatants}
         keyExtractor={(combatant) => combatant.id}

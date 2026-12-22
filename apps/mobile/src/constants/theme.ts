@@ -9,6 +9,7 @@ export const colors = {
   primaryText: "#FFFFFF",
   /** Tint behind the combatant whose turn it is. */
   activeBackground: "#EEEBFF",
+  warningBackground: "#FFF1CC",
 
   pc: "#2F7DD1",
   npc: "#B5462F",

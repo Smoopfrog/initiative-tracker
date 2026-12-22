@@ -7,8 +7,7 @@ import {
 } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { spacing } from "@/constants/theme";
-import { useEncounter } from "@/state/EncounterProvider";
-import { useRoster } from "@/state/RosterProvider";
+import { useEncounter, useRoster } from "@/state/AppDataProvider";
 
 /** Buttons above the combatant list: add the saved party, and roll for the NPCs. */
 export function EncounterTools() {
