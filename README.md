@@ -6,6 +6,7 @@ Tracks initiative, HP, AC and conditions for a D&D party.
 
 ```
 apps/mobile/      Expo app (iOS, Android, web) — the main app going forward
+apps/api/         Node API with PostgreSQL (not used by the app yet)
 apps/web/         Original Vite web app, kept until the Expo app catches up
 packages/shared/  Types, 5e conditions and combat rules shared by every app
 ```
@@ -32,7 +33,17 @@ Old Vite app:
 npm run web
 ```
 
-Run the tests:
+API (needs PostgreSQL running locally; see [apps/api/README.md](apps/api/README.md)):
+
+```bash
+npm run db:setup
+```
+
+```bash
+npm run api
+```
+
+Run the tests (the API's need PostgreSQL too):
 
 ```bash
 npm test
