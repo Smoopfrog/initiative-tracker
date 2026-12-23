@@ -3,6 +3,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -12,6 +13,7 @@ import { ActivityIndicator, AppState } from "react-native";
 import { randomUUID } from "expo-crypto";
 import type { EncounterAction, RosterAction } from "@initiative/shared";
 import { ApiError } from "@/api/errors";
+import { API_URL } from "@/api/apiUrl";
 import { request as send } from "@/api/request";
 import { useAuth } from "@/auth/AuthProvider";
 import type { Session } from "@/auth/session";
@@ -19,8 +21,16 @@ import { Button } from "@/components/Button";
 import { CenteredMessage } from "@/components/CenteredMessage";
 import { colors } from "@/constants/theme";
 import { archiveDeviceData, loadDeviceData, type DeviceData } from "@/storage/deviceData";
+import { createLiveConnection, type Socket } from "@/sync/createLiveConnection";
 import { createSyncedStore, type SyncedStore } from "@/sync/createSyncedStore";
-import { appReducer, encounterChange, type AppAction, type AppData } from "./appData";
+import {
+  appReducer,
+  encounterChange,
+  withEncounter,
+  type ApiEncounter,
+  type AppAction,
+  type AppData,
+} from "./appData";
 import {
   createAppRemote,
   importDeviceData,
@@ -32,6 +42,11 @@ import {
 type AppStore = SyncedStore<AppData, AppAction>;
 
 const StoreContext = createContext<AppStore | null>(null);
+/** False once live updates have been missing for a while. */
+const LiveContext = createContext(true);
+
+/** Short drops are normal on a phone, so they aren't worth a warning. */
+const NOT_LIVE_AFTER_MS = 5_000;
 
 type Phase =
   | { name: "loading" }
@@ -143,7 +158,13 @@ export function AppDataProvider({ session, children }: { session: Session; child
 
     case "ready":
       return (
-        <ReadyProvider initial={phase.data} request={request}>
+        <ReadyProvider
+          initial={phase.data}
+          request={request}
+          token={session.token}
+          onSignedOut={dropSession}
+          onNoAccess={reload}
+        >
           {children}
         </ReadyProvider>
       );
@@ -155,36 +176,91 @@ const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 interface ReadyProviderProps {
   initial: AppData;
   request: ApiRequest;
+  token: string;
+  onSignedOut: () => void;
+  /** The encounter was deleted, or this user was removed from it. */
+  onNoAccess: () => void;
   children: ReactNode;
 }
 
-function ReadyProvider({ initial, request, children }: ReadyProviderProps) {
+function ReadyProvider({
+  initial,
+  request,
+  token,
+  onSignedOut,
+  onNoAccess,
+  children,
+}: ReadyProviderProps) {
+  const { encounterId } = initial;
+  const [isLive, setIsLive] = useState(true);
+  const signedOut = useEffectEvent(onSignedOut);
+  const noAccess = useEffectEvent(onNoAccess);
   const [store] = useState(() =>
     createSyncedStore({
       initial,
       reducer: appReducer,
-      remote: createAppRemote(request),
+      remote: createAppRemote(request, encounterId),
       createId: randomUUID,
     })
   );
 
   useEffect(() => {
-    store.start();
+    let notLiveTimer: ReturnType<typeof setTimeout>;
+    const warnLater = () => {
+      clearTimeout(notLiveTimer);
+      notLiveTimer = setTimeout(() => setIsLive(false), NOT_LIVE_AFTER_MS);
+    };
+    const live = createLiveConnection<ApiEncounter>({
+      token,
+      // React Native and browsers have the same WebSocket, but their types differ.
+      createSocket: () =>
+        new WebSocket(
+          `${API_URL.replace(/^http/, "ws")}/encounters/${encounterId}/live`
+        ) as unknown as Socket,
+      onUpdate: (encounter) => store.receive(withEncounter(encounter)),
+      onConnectedChange(connected) {
+        if (connected) {
+          clearTimeout(notLiveTimer);
+          setIsLive(true);
+          // The server is back, so don't wait for the next try.
+          store.retry();
+        } else {
+          warnLater();
+        }
+      },
+      onSignedOut: () => signedOut(),
+      onNoAccess: () => noAccess(),
+    });
 
-    // Coming back to the app, pick up what changed on other devices.
+    store.start();
+    warnLater();
+    live.start();
+
+    // Phones cut connections of apps in the background, so close it properly
+    // and open a new one on return. The party isn't live, so refresh that too.
     const subscription = AppState.addEventListener("change", (status) => {
-      if (status === "active") {
+      if (status === "background") {
+        live.stop();
+        clearTimeout(notLiveTimer);
+      } else if (status === "active") {
+        live.start();
         void store.refresh();
       }
     });
 
     return () => {
       subscription.remove();
+      live.stop();
+      clearTimeout(notLiveTimer);
       store.stop();
     };
-  }, [store]);
+  }, [store, token, encounterId]);
 
-  return <StoreContext value={store}>{children}</StoreContext>;
+  return (
+    <StoreContext value={store}>
+      <LiveContext value={isLive}>{children}</LiveContext>
+    </StoreContext>
+  );
 }
 
 function useStore(): AppStore {
@@ -220,12 +296,13 @@ export function useRoster() {
   return { state: state.roster, dispatch };
 }
 
-/** Whether changes are getting through to the API. */
+/** Whether changes are getting through, in both directions. */
 export function useSyncStatus() {
   const store = useStore();
+  const isLive = use(LiveContext);
   const { offline, problem } = useSyncExternalStore(store.subscribe, store.getSnapshot);
   return useMemo(
-    () => ({ offline, problem, retry: store.retry, dismissProblem: store.dismissProblem }),
-    [offline, problem, store]
+    () => ({ isLive, offline, problem, retry: store.retry, dismissProblem: store.dismissProblem }),
+    [isLive, offline, problem, store]
   );
 }

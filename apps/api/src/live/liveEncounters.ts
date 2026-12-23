@@ -16,6 +16,8 @@ export const CloseCode = {
   /** Reconnecting may help. */
   serverError: 1011,
   signedOut: 4401,
+  /** No sign-in message came in time, maybe because of a bad connection. */
+  signInTimeout: 4408,
   /** The encounter is gone, or this user was removed from it. */
   noAccess: 4404,
 } as const;

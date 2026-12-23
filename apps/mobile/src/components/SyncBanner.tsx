@@ -3,9 +3,9 @@ import { Button } from "@/components/Button";
 import { colors, spacing } from "@/constants/theme";
 import { useSyncStatus } from "@/state/AppDataProvider";
 
-/** Says when changes aren't reaching the server. Shows nothing when all is well. */
+/** Says when changes aren't getting through. Shows nothing when all is well. */
 export function SyncBanner() {
-  const { offline, problem, retry, dismissProblem } = useSyncStatus();
+  const { isLive, offline, problem, retry, dismissProblem } = useSyncStatus();
 
   if (offline) {
     return (
@@ -17,20 +17,32 @@ export function SyncBanner() {
     );
   }
 
-  return problem ? (
-    <Banner
-      text={`Your last change wasn't saved. ${problem}. This is the latest.`}
-      action="OK"
-      onPress={dismissProblem}
-    />
-  ) : null;
+  if (problem) {
+    return (
+      <Banner
+        text={`Your last change wasn't saved. ${problem}. This is the latest.`}
+        action="OK"
+        onPress={dismissProblem}
+      />
+    );
+  }
+
+  return isLive ? null : (
+    <Banner text="Reconnecting. Changes from other people may be missing until then." />
+  );
 }
 
-function Banner({ text, action, onPress }: { text: string; action: string; onPress: () => void }) {
+interface BannerProps {
+  text: string;
+  action?: string;
+  onPress?: () => void;
+}
+
+function Banner({ text, action, onPress }: BannerProps) {
   return (
     <View style={styles.banner} accessibilityRole="alert">
       <Text style={styles.text}>{text}</Text>
-      <Button label={action} variant="text" onPress={onPress} />
+      {action && onPress ? <Button label={action} variant="text" onPress={onPress} /> : null}
     </View>
   );
 }

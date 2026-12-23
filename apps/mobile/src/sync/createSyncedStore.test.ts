@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, ConnectionError } from "@/api/errors";
 import { createSyncedStore } from "./createSyncedStore";
 
+/** What a live update does: the server's words, if there are more of them than we have. */
+const live = (words: string[]) => (state: string[]) =>
+  words.length > state.length ? words : state;
+
 /** A pretend server that keeps a list of words, and can be told to misbehave. */
 function setUp() {
   const server = { words: [] as string[] };
@@ -102,6 +106,67 @@ describe("createSyncedStore", () => {
     await refreshing;
     await settle();
     expect(store.getSnapshot().state).toEqual(["x", "mine"]);
+  });
+
+  it("shows live updates at once", () => {
+    const { store } = setUp();
+    store.receive(live(["theirs"]));
+
+    expect(store.getSnapshot().state).toEqual(["theirs"]);
+  });
+
+  it("doesn't count a change twice when its live update beats the answer", async () => {
+    const { store } = setUp();
+    const seen: string[][] = [];
+    store.subscribe(() => seen.push(store.getSnapshot().state));
+    store.dispatch("mine");
+    store.receive(live(["mine"]));
+    await settle();
+
+    expect(seen).toEqual([["mine"], ["mine"]]);
+  });
+
+  it("keeps a newer live update that arrives before an older answer", async () => {
+    const { store } = setUp();
+    store.dispatch("mine");
+    store.receive(live(["mine", "theirs"]));
+    await settle();
+
+    expect(store.getSnapshot().state).toEqual(["mine", "theirs"]);
+  });
+
+  it("doesn't count a change twice when only its answer was lost", async () => {
+    const { server, failures, store } = setUp();
+    failures.push(new ConnectionError());
+    store.dispatch("mine");
+    await settle();
+    // It did get through, and everyone was told.
+    store.receive(live(["mine"]));
+    expect(store.getSnapshot().state).toEqual(["mine"]);
+
+    server.words = [];
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.getSnapshot().state).toEqual(["mine"]);
+  });
+
+  it("puts changes still waiting to be sent on top of a live update", async () => {
+    const { server, store } = setUp();
+    store.dispatch("first");
+    store.dispatch("second");
+    server.words = ["theirs"];
+    store.receive(live(["theirs", "first"]));
+    await settle();
+
+    expect(store.getSnapshot().state).toEqual(["theirs", "first", "second"]);
+  });
+
+  it("isn't taken back by a refresh that started before the update", async () => {
+    const { store } = setUp();
+    const refreshing = store.refresh();
+    store.receive(live(["theirs"]));
+    await refreshing;
+
+    expect(store.getSnapshot().state).toEqual(["theirs"]);
   });
 
   it("stops retrying once stopped", async () => {

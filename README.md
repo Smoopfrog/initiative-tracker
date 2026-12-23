@@ -65,7 +65,13 @@ Changes show on screen at once and are then sent to the API one at a time, in or
 - **A retry** carries the same ID as the first try. If that one did get through, the API doesn't make the change again, so damage is never applied twice.
 - **A refused change** is undone on its own. Later changes are replayed on top of what the server has now.
 
-The logic is in [createSyncedStore.ts](apps/mobile/src/sync/createSyncedStore.ts), which knows nothing about React or HTTP, and [appRemote.ts](apps/mobile/src/state/appRemote.ts), which turns actions into API calls. The party and the encounter share one queue, so a new character always reaches the server before a combatant linked to them.
+Changes from other devices arrive over a WebSocket:
+
+- **An update that arrives while a change is being sent waits for the answer.** It may already include that change, and showing both would count it twice.
+- **A lost connection** is retried after 1 second, then less often, up to every 15. A banner appears if it takes more than 5 seconds. Hearing nothing for a minute counts as lost, because a dead connection doesn't always say so.
+- **In the background** the connection is closed, and reopened on return.
+
+The logic is in [createSyncedStore.ts](apps/mobile/src/sync/createSyncedStore.ts), which knows nothing about React or HTTP, [createLiveConnection.ts](apps/mobile/src/sync/createLiveConnection.ts), which keeps the WebSocket open, and [appRemote.ts](apps/mobile/src/state/appRemote.ts), which turns actions into API calls. The party and the encounter share one queue, so a new character always reaches the server before a combatant linked to them.
 
 The sign-in token is kept in the iOS Keychain or Android Keystore. On web it's in localStorage, because browsers have nothing safer that scripts can use.
 

@@ -27,7 +27,7 @@ export function liveRoutes(app: App, live: LiveEncounters, signInMs: number) {
     { websocket: true, schema: { params: idParams } },
     (socket: WebSocket, request) => {
       const { id } = request.params;
-      const timer = setTimeout(() => socket.close(CloseCode.signedOut), signInMs);
+      const timer = setTimeout(() => socket.close(CloseCode.signInTimeout), signInMs);
 
       // An unhandled "error" event would crash the process. "close" always follows it.
       socket.on("error", (error) => request.log.info(error));

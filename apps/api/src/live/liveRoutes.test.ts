@@ -215,7 +215,7 @@ describe("who may connect", () => {
   });
 
   it("closes if nobody signs in", async () => {
-    expect(await open().closed).toBe(CloseCode.signedOut);
+    expect(await open().closed).toBe(CloseCode.signInTimeout);
   });
 
   it("closes for strangers and unknown encounters, without sending anything", async () => {

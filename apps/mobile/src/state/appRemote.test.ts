@@ -1,7 +1,7 @@
 import { initialEncounterState } from "@initiative/shared";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/errors";
-import { encounterChange, toAppData } from "./appData";
+import { encounterChange, toAppData, withEncounter } from "./appData";
 import { createAppRemote, type ApiRequest } from "./appRemote";
 
 const data = toAppData([], { id: "e1", version: 4, state: initialEncounterState });
@@ -10,11 +10,24 @@ const answer = { id: "e1", version: 5, state: initialEncounterState };
 
 const setUp = (work: () => Promise<unknown>) => {
   const request = vi.fn(work);
-  return { request, remote: createAppRemote(request as ApiRequest) };
+  return { request, remote: createAppRemote(request as ApiRequest, "e1") };
 };
 const refuse = (status: number) => async () => {
   throw new ApiError(status, "No");
 };
+
+describe("withEncounter", () => {
+  const state = { ...initialEncounterState, round: 3 };
+
+  it("takes a newer version of the same encounter, and nothing else", () => {
+    expect(withEncounter({ id: "e1", version: 5, state })(data)).toMatchObject({
+      encounterVersion: 5,
+      encounter: { round: 3 },
+    });
+    expect(withEncounter({ id: "e1", version: 4, state })(data)).toBe(data);
+    expect(withEncounter({ id: "other", version: 9, state })(data)).toBe(data);
+  });
+});
 
 describe("createAppRemote", () => {
   it("sends the change's id every time, but the turn on screen only for turn changes", async () => {

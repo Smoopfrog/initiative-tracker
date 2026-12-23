@@ -21,20 +21,23 @@ const loadCharacters = async (request: ApiRequest) =>
 const loadSummaries = async (request: ApiRequest) =>
   (await request<{ encounters: EncounterSummary[] }>("/encounters")).encounters;
 
-/** Loads the party and the encounter changed most recently, starting one if there are none. */
-export async function loadAppData(request: ApiRequest): Promise<AppData> {
-  const [characters, summaries] = await Promise.all([
-    loadCharacters(request),
-    loadSummaries(request),
-  ]);
-  const encounter =
-    summaries.length > 0
-      ? await request<ApiEncounter>(`/encounters/${summaries[0].id}`)
-      : await request<ApiEncounter>("/encounters", {
-          method: "POST",
-          body: { name: "Encounter" },
-        });
+const loadEncounter = (request: ApiRequest, id: string) =>
+  request<ApiEncounter>(`/encounters/${id}`);
 
+/** Opens the encounter changed most recently, starting one if there are none. */
+async function openLatestEncounter(request: ApiRequest): Promise<ApiEncounter> {
+  const [latest] = await loadSummaries(request);
+  return latest
+    ? loadEncounter(request, latest.id)
+    : request<ApiEncounter>("/encounters", { method: "POST", body: { name: "Encounter" } });
+}
+
+/** Loads the party and an encounter: the one asked for, or the latest. */
+export async function loadAppData(request: ApiRequest, encounterId?: string): Promise<AppData> {
+  const [characters, encounter] = await Promise.all([
+    loadCharacters(request),
+    encounterId ? loadEncounter(request, encounterId) : openLatestEncounter(request),
+  ]);
   return toAppData(characters, encounter);
 }
 
@@ -60,9 +63,13 @@ const TURN_ACTIONS: ReadonlySet<EncounterAction["type"]> = new Set([
   "endCombat",
 ]);
 
-export function createAppRemote(request: ApiRequest): Remote<AppData, AppAction> {
+export function createAppRemote(
+  request: ApiRequest,
+  encounterId: string
+): Remote<AppData, AppAction> {
   return {
-    load: () => loadAppData(request),
+    // Always the same one, even if another encounter was changed more recently.
+    load: () => loadAppData(request, encounterId),
 
     async send({ id, action: change }, confirmed, isRetry) {
       if (change.target === "roster") {

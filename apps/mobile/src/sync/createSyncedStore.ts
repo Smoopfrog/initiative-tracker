@@ -47,6 +47,8 @@ export function createSyncedStore<State, Action>({
   let confirmed = initial;
   let pending: Change<Action>[] = [];
   let snapshot: Snapshot<State> = { state: initial, offline: false, problem: null };
+  /** Puts the newest live update into a state that may be older. */
+  let applyLive = (state: State) => state;
   let sending = false;
   let isRetry = false;
   let changeCount = 0;
@@ -65,6 +67,11 @@ export function createSyncedStore<State, Action>({
     }
   }
 
+  /** Every answer from the server goes through here, in case a live update overtook it. */
+  function confirm(state: State) {
+    confirmed = applyLive(state);
+  }
+
   async function sendPending() {
     clearTimeout(retryTimer);
 
@@ -76,7 +83,7 @@ export function createSyncedStore<State, Action>({
 
     while (pending.length > 0 && !stopped) {
       try {
-        confirmed = await remote.send(pending[0], confirmed, isRetry);
+        confirm(await remote.send(pending[0], confirmed, isRetry));
         isRetry = false;
         pending = pending.slice(1);
         show({ state: withPending(), offline: false });
@@ -105,9 +112,10 @@ export function createSyncedStore<State, Action>({
     pending = pending.slice(1);
 
     try {
-      confirmed = await remote.load();
+      confirm(await remote.load());
     } catch {
       // Carry on from the last confirmed state; the next answer will correct it.
+      confirm(confirmed);
     }
 
     show({
@@ -140,6 +148,22 @@ export function createSyncedStore<State, Action>({
       void sendPending();
     },
 
+    /**
+     * Takes in an update the server sent by itself. `apply` puts it into a state,
+     * and must return that state unchanged if it's already as new.
+     *
+     * While a change is being sent, or got no answer, the update may or may not
+     * include it. Showing both could count it twice, so the update waits for the answer.
+     */
+    receive(apply: (state: State) => State) {
+      applyLive = apply;
+
+      if (!sending && !isRetry) {
+        confirm(confirmed);
+        show({ state: withPending() });
+      }
+    },
+
     /** Tries waiting changes again now. */
     retry: () => void sendPending(),
 
@@ -158,8 +182,8 @@ export function createSyncedStore<State, Action>({
 
         // If something changed meanwhile, this answer is already out of date.
         if (countBefore === changeCount) {
-          confirmed = latest;
-          show({ state: latest });
+          confirm(latest);
+          show({ state: confirmed });
         }
       } catch {
         // Not urgent: the next change or refresh will notice.

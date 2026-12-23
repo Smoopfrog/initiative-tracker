@@ -52,6 +52,14 @@ export interface ApiEncounter {
   state: EncounterState;
 }
 
+/** Puts a live update into the app's data, unless that already has something newer. */
+export const withEncounter =
+  (encounter: ApiEncounter) =>
+  (data: AppData): AppData =>
+    encounter.id === data.encounterId && encounter.version > data.encounterVersion
+      ? { ...data, encounter: encounter.state, encounterVersion: encounter.version }
+      : data;
+
 export function toAppData(characters: Character[], encounter: ApiEncounter): AppData {
   return {
     roster: characters.reduce(
