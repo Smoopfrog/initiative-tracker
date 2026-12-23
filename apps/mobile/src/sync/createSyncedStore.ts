@@ -1,12 +1,18 @@
 import { ConnectionError } from "@/api/errors";
 
+export interface Change<Action> {
+  /** The same on every try, so the server can tell a retry from a new change. */
+  id: string;
+  action: Action;
+}
+
 export interface Remote<State, Action> {
   load(): Promise<State>;
   /**
    * Sends one change and returns the state after it. `isRetry` means an earlier
    * try got no answer, so the change may already have been made.
    */
-  send(action: Action, confirmed: State, isRetry: boolean): Promise<State>;
+  send(change: Change<Action>, confirmed: State, isRetry: boolean): Promise<State>;
 }
 
 export interface Snapshot<State> {
@@ -21,6 +27,8 @@ interface SyncedStoreOptions<State, Action> {
   initial: State;
   reducer: (state: State, action: Action) => State;
   remote: Remote<State, Action>;
+  /** Makes a unique id for each change. */
+  createId: () => string;
   retryMs?: number;
 }
 
@@ -33,10 +41,11 @@ export function createSyncedStore<State, Action>({
   initial,
   reducer,
   remote,
+  createId,
   retryMs = 5_000,
 }: SyncedStoreOptions<State, Action>) {
   let confirmed = initial;
-  let pending: Action[] = [];
+  let pending: Change<Action>[] = [];
   let snapshot: Snapshot<State> = { state: initial, offline: false, problem: null };
   let sending = false;
   let isRetry = false;
@@ -44,6 +53,10 @@ export function createSyncedStore<State, Action>({
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
   const listeners = new Set<() => void>();
+
+  /** The confirmed state with the waiting changes on top. */
+  const withPending = () =>
+    pending.reduce((state, change) => reducer(state, change.action), confirmed);
 
   function show(changes: Partial<Snapshot<State>>) {
     if (!stopped) {
@@ -66,7 +79,7 @@ export function createSyncedStore<State, Action>({
         confirmed = await remote.send(pending[0], confirmed, isRetry);
         isRetry = false;
         pending = pending.slice(1);
-        show({ state: pending.reduce(reducer, confirmed), offline: false });
+        show({ state: withPending(), offline: false });
       } catch (error) {
         if (error instanceof ConnectionError) {
           isRetry = true;
@@ -98,7 +111,7 @@ export function createSyncedStore<State, Action>({
     }
 
     show({
-      state: pending.reduce(reducer, confirmed),
+      state: withPending(),
       problem: error instanceof Error ? error.message : "A change couldn't be saved",
     });
   }
@@ -122,7 +135,7 @@ export function createSyncedStore<State, Action>({
       }
 
       changeCount += 1;
-      pending = [...pending, action];
+      pending = [...pending, { id: createId(), action }];
       show({ state });
       void sendPending();
     },

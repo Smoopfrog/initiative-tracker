@@ -11,4 +11,6 @@ if (!new URL(TEST_DATABASE_URL).pathname.endsWith("_test")) {
 export const createTestPool = () => createPool(TEST_DATABASE_URL);
 
 export const emptyTables = (pool: Pool) =>
-  pool.query("TRUNCATE users, sessions, characters, encounters, combatants, combatant_conditions");
+  pool.query(
+    "TRUNCATE users, sessions, characters, encounters, combatants, combatant_conditions, applied_actions"
+  );

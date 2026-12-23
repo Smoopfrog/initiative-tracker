@@ -16,11 +16,11 @@ let user: TestUser;
 const id = randomUUID();
 const characterId = randomUUID();
 
-const send = (action: unknown, expectedVersion?: number) =>
+const send = (action: unknown, expectedVersion?: number, actionId: string = randomUUID()) =>
   user.inject({
     method: "POST",
     url: `/encounters/${id}/actions`,
-    body: { action, expectedVersion },
+    body: { actionId, action, expectedVersion },
   });
 const load = async (): Promise<Encounter> => (await user.inject(`/encounters/${id}`)).json();
 
@@ -142,6 +142,68 @@ describe("actions", () => {
 
     expect(responses.map((r) => r.statusCode).toSorted()).toEqual([200, 409]);
     expect((await load()).state.activeCombatantId).toBe("goblin");
+  });
+
+  it("makes a change once when it's sent again, even after someone else's change", async () => {
+    await send({ type: "addCombatant", combatant: { id: "ogre", name: "Ogre", maxHp: 59 } });
+    const actionId = randomUUID();
+    const damage = { type: "applyDamage", id: "ogre", amount: 10 };
+    await send(damage, undefined, actionId);
+    await send({ type: "heal", id: "ogre", amount: 1 });
+    const again = await send(damage, undefined, actionId);
+
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toEqual(await load());
+    expect(again.json().state.combatants[0].hp).toBe(50);
+  });
+
+  it("makes a change once when both tries arrive together", async () => {
+    await send({ type: "addCombatant", combatant: { id: "ogre", name: "Ogre", maxHp: 59 } });
+    const actionId = randomUUID();
+    const damage = { type: "applyDamage", id: "ogre", amount: 10 };
+    const responses = await Promise.all([1, 2, 3].map(() => send(damage, undefined, actionId)));
+
+    expect(responses.map((r) => r.statusCode)).toEqual([200, 200, 200]);
+    expect((await load()).state.combatants[0].hp).toBe(49);
+  });
+
+  it("accepts a retried turn, though the version has moved on", async () => {
+    await send(pip);
+    await send(goblin);
+    const { version } = (await send({ type: "startCombat" })).json();
+    const actionId = randomUUID();
+    await send({ type: "nextTurn" }, version, actionId);
+    const again = await send({ type: "nextTurn" }, version, actionId);
+
+    expect(again.statusCode).toBe(200);
+    expect(again.json().state).toMatchObject({ activeCombatantId: "goblin", round: 1 });
+  });
+
+  it("doesn't count a refused change as made", async () => {
+    await send(goblin);
+    const actionId = randomUUID();
+    const damage = { type: "applyDamage", id: "goblin", amount: 3 };
+
+    expect((await send(damage, 1, actionId)).statusCode).toBe(409);
+    expect((await send(damage, 2, actionId)).json().state.combatants[0].hp).toBe(4);
+  });
+
+  it("forgets changes older than a week", async () => {
+    await send(goblin);
+    await pool.query("UPDATE applied_actions SET applied_at = now() - interval '8 days'");
+    await send(pip);
+
+    const { rows } = await pool.query("SELECT count(*)::int AS count FROM applied_actions");
+    expect(rows[0].count).toBe(1);
+  });
+
+  it("needs an id for every change", async () => {
+    const response = await user.inject({
+      method: "POST",
+      url: `/encounters/${id}/actions`,
+      body: { action: goblin },
+    });
+    expect(response.statusCode).toBe(400);
   });
 
   it.each([

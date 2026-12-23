@@ -62,7 +62,7 @@ The Expo app needs the API running. Each person signs in with a username and pas
 Changes show on screen at once and are then sent to the API one at a time, in order:
 
 - **No connection:** a banner appears, and the changes wait and are retried every few seconds. They're only kept in memory, so closing the app before it reconnects loses them.
-- **A retry** includes the encounter's version. If the first try did get through, the API refuses the second, so damage is never applied twice.
+- **A retry** carries the same ID as the first try. If that one did get through, the API doesn't make the change again, so damage is never applied twice.
 - **A refused change** is undone on its own. Later changes are replayed on top of what the server has now.
 
 The logic is in [createSyncedStore.ts](apps/mobile/src/sync/createSyncedStore.ts), which knows nothing about React or HTTP, and [appRemote.ts](apps/mobile/src/state/appRemote.ts), which turns actions into API calls. The party and the encounter share one queue, so a new character always reaches the server before a combatant linked to them.

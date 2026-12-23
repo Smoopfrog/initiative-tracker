@@ -42,7 +42,7 @@ describe("another account", () => {
   it.each([
     ["GET", `/encounters/${encounterId}`, undefined],
     ["DELETE", `/encounters/${encounterId}`, undefined],
-    ["POST", `/encounters/${encounterId}/actions`, { action: { type: "clearEncounter" } }],
+    ["POST", `/encounters/${encounterId}/actions`, { actionId: randomUUID(), action: { type: "clearEncounter" } }],
     ["PATCH", `/characters/${characterId}`, { ac: 1 }],
     ["DELETE", `/characters/${characterId}`, undefined],
   ] as const)("gets a 404 for %s %s", async (method, url, body) => {
@@ -55,7 +55,10 @@ describe("another account", () => {
     const response = await stranger.inject({
       method: "POST",
       url: `/encounters/${id}/actions`,
-      body: { action: { type: "addCombatant", combatant: { id: "x", name: "X", characterId } } },
+      body: {
+        actionId: randomUUID(),
+        action: { type: "addCombatant", combatant: { id: "x", name: "X", characterId } },
+      },
     });
 
     expect(response.statusCode).toBe(409);

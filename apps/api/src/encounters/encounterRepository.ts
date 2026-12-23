@@ -158,6 +158,27 @@ function toCondition({ name, custom, level, note }: ConditionRow): ActiveConditi
 }
 
 /**
+ * Remembers that a change was made. Returns false if it already had been.
+ * Must run while the encounter is locked with "UPDATE".
+ */
+export async function recordAction(
+  db: Queryable,
+  encounterId: string,
+  actionId: string
+): Promise<boolean> {
+  // Clients retry within minutes, so a week is plenty and keeps the table small.
+  await db.query(
+    "DELETE FROM applied_actions WHERE encounter_id = $1 AND applied_at < now() - interval '7 days'",
+    [encounterId]
+  );
+  const { rowCount } = await db.query(
+    "INSERT INTO applied_actions (encounter_id, id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+    [encounterId, actionId]
+  );
+  return rowCount === 1;
+}
+
+/**
  * Saves the difference between two states and returns the new version. The
  * reducer keeps the same object for combatants it didn't change, so comparing
  * with === finds exactly the ones to write.

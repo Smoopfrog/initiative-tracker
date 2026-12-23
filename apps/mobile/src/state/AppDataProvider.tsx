@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { ActivityIndicator, AppState } from "react-native";
+import { randomUUID } from "expo-crypto";
 import type { EncounterAction, RosterAction } from "@initiative/shared";
 import { ApiError } from "@/api/errors";
 import { request as send } from "@/api/request";
@@ -159,7 +160,12 @@ interface ReadyProviderProps {
 
 function ReadyProvider({ initial, request, children }: ReadyProviderProps) {
   const [store] = useState(() =>
-    createSyncedStore({ initial, reducer: appReducer, remote: createAppRemote(request) })
+    createSyncedStore({
+      initial,
+      reducer: appReducer,
+      remote: createAppRemote(request),
+      createId: randomUUID,
+    })
   );
 
   useEffect(() => {

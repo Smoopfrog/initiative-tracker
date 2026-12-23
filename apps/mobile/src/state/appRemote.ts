@@ -52,7 +52,7 @@ export const importDeviceData = (
     body: { characters, encounter: { name: "Encounter", state } },
   });
 
-/** Actions that must not happen twice, like "next turn" tapped on two devices at once. */
+/** Actions two people shouldn't both make, like "next turn" tapped on two devices at once. */
 const TURN_ACTIONS: ReadonlySet<EncounterAction["type"]> = new Set([
   "startCombat",
   "nextTurn",
@@ -64,23 +64,22 @@ export function createAppRemote(request: ApiRequest): Remote<AppData, AppAction>
   return {
     load: () => loadAppData(request),
 
-    async send(change, confirmed, isRetry) {
+    async send({ id, action: change }, confirmed, isRetry) {
       if (change.target === "roster") {
         await sendRosterAction(request, change.action, isRetry);
         return appReducer(confirmed, change);
       }
 
       const { action } = change;
-      // On a retry the first try may have worked. Then the version has moved on
-      // and the API refuses, so damage can't be applied twice.
-      const needsVersion = isRetry || TURN_ACTIONS.has(action.type);
       const encounter = await request<ApiEncounter>(
         `/encounters/${confirmed.encounterId}/actions`,
         {
           method: "POST",
           body: {
+            // The API makes each id's change once, so retrying is always safe.
+            actionId: id,
             action,
-            ...(needsVersion ? { expectedVersion: confirmed.encounterVersion } : {}),
+            ...(TURN_ACTIONS.has(action.type) ? { expectedVersion: confirmed.encounterVersion } : {}),
           },
         }
       );

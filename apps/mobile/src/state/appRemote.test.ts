@@ -17,29 +17,36 @@ const refuse = (status: number) => async () => {
 };
 
 describe("createAppRemote", () => {
-  it("sends the version for turns and retries, but not for ordinary damage", async () => {
+  it("sends the change's id every time, but the version only for turns", async () => {
     const { request, remote } = setUp(async () => answer);
     const damage = {
       target: "encounter",
       action: { type: "applyDamage", id: "g", amount: 3 },
     } as const;
 
-    await remote.send(damage, data, false);
-    await remote.send(damage, data, true);
+    await remote.send({ id: "1", action: damage }, data, false);
+    await remote.send({ id: "1", action: damage }, data, true);
     const after = await remote.send(
-      { target: "encounter", action: { type: "nextTurn" } },
+      { id: "2", action: { target: "encounter", action: { type: "nextTurn" } } },
       data,
       false
     );
 
     const bodies = request.mock.calls.map((call) => (call as unknown[])[1]) as { body: object }[];
-    expect(bodies.map(({ body }) => "expectedVersion" in body)).toEqual([false, true, true]);
+    expect(bodies.map(({ body }) => body)).toEqual([
+      { actionId: "1", action: damage.action },
+      { actionId: "1", action: damage.action },
+      { actionId: "2", action: { type: "nextTurn" }, expectedVersion: 4 },
+    ]);
     expect(after.encounterVersion).toBe(5);
   });
 
   it("accepts 'already exists' only when retrying a new character", async () => {
     const { remote } = setUp(refuse(409));
-    const add = { target: "roster", action: { type: "addCharacter", character: pip } } as const;
+    const add = {
+      id: "1",
+      action: { target: "roster", action: { type: "addCharacter", character: pip } },
+    } as const;
 
     expect((await remote.send(add, data, true)).roster.characters).toEqual([pip]);
     await expect(remote.send(add, data, false)).rejects.toThrow(ApiError);
@@ -49,7 +56,7 @@ describe("createAppRemote", () => {
     const { remote } = setUp(refuse(404));
     const withPip = toAppData([pip], answer);
     const after = await remote.send(
-      { target: "roster", action: { type: "removeCharacter", id: "p" } },
+      { id: "1", action: { target: "roster", action: { type: "removeCharacter", id: "p" } } },
       withPip,
       false
     );

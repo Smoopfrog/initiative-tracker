@@ -13,6 +13,7 @@ import {
   insertEncounter,
   listEncounters,
   loadEncounter,
+  recordAction,
   saveEncounterChanges,
   type Encounter,
 } from "./encounterRepository";
@@ -24,11 +25,13 @@ const createBody = z.object({
 });
 
 const actionBody = z.object({
+  /** Made by the client, and the same on every retry, so a change is never made twice. */
+  actionId: z.uuid(),
   action: actionSchema,
   /**
    * The version the client was looking at. If the encounter has changed since,
-   * the action is refused. Send it for actions that must not happen twice,
-   * like "next turn" tapped on two phones or a request being retried.
+   * the action is refused. Send it for actions that two people shouldn't both
+   * make, like "next turn" tapped on two phones.
    */
   expectedVersion: z.int().min(1).optional(),
 });
@@ -78,7 +81,7 @@ export function encounterRoutes(app: App, pool: Pool) {
     "/encounters/:id/actions",
     { schema: { params: idParams, body: actionBody } },
     async (request): Promise<Encounter> => {
-      const { action, expectedVersion } = request.body;
+      const { actionId, action, expectedVersion } = request.body;
       const ownerId = getUser(request).id;
 
       return withTransaction(pool, async (client) => {
@@ -86,6 +89,13 @@ export function encounterRoutes(app: App, pool: Pool) {
 
         if (!encounter) {
           throw notFound("Encounter");
+        }
+
+        // A retry of a change that did get through. Checked before the version,
+        // which has moved on since. If the action is refused below, this is
+        // rolled back with everything else, so it isn't remembered as made.
+        if (!(await recordAction(client, encounter.id, actionId))) {
+          return encounter;
         }
 
         if (expectedVersion !== undefined && expectedVersion !== encounter.version) {

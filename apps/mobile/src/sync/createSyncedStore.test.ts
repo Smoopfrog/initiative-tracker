@@ -5,17 +5,19 @@ import { createSyncedStore } from "./createSyncedStore";
 /** A pretend server that keeps a list of words, and can be told to misbehave. */
 function setUp() {
   const server = { words: [] as string[] };
-  const sent: { word: string; isRetry: boolean }[] = [];
+  const sent: { id: string; word: string; isRetry: boolean }[] = [];
+  let changes = 0;
   const failures: Error[] = [];
   const add = (words: string[], word: string) => (word ? [...words, word] : words);
   const store = createSyncedStore<string[], string>({
     initial: [],
     reducer: add,
     retryMs: 1000,
+    createId: () => `change-${++changes}`,
     remote: {
       load: async () => server.words,
-      async send(word, _, isRetry) {
-        sent.push({ word, isRetry });
+      async send({ id, action: word }, _, isRetry) {
+        sent.push({ id, word, isRetry });
         await Promise.resolve(); // a real server never answers instantly
         const failure = failures.shift();
         if (failure) throw failure;
@@ -54,7 +56,7 @@ describe("createSyncedStore", () => {
     expect(sent).toEqual([]);
   });
 
-  it("keeps changes while offline, then sends them in order and marks the retry", async () => {
+  it("keeps changes while offline, then sends them in order, retrying with the same id", async () => {
     const { server, sent, failures, store } = setUp();
     failures.push(new ConnectionError());
     store.dispatch("a");
@@ -66,7 +68,11 @@ describe("createSyncedStore", () => {
     await settle();
 
     expect(server.words).toEqual(["a", "b"]);
-    expect(sent.map((s) => s.isRetry)).toEqual([false, true, false]);
+    expect(sent).toEqual([
+      { id: "change-1", word: "a", isRetry: false },
+      { id: "change-1", word: "a", isRetry: true },
+      { id: "change-2", word: "b", isRetry: false },
+    ]);
     expect(store.getSnapshot().offline).toBe(false);
   });
 
