@@ -18,13 +18,16 @@ export interface AppData {
   roster: RosterState;
   encounter: EncounterState;
   encounterId: string;
-  /** The version the server last gave us. Only the server changes it. */
+  /** The version the server last gave us, to tell which of two states is newer. */
   encounterVersion: number;
 }
 
+export type Turn = Pick<EncounterState, "round" | "activeCombatantId">;
+
 export type AppAction =
   | { target: "roster"; action: RosterAction }
-  | { target: "encounter"; action: EncounterAction };
+  /** `turn` is whose turn it was on screen when the button was tapped. */
+  | { target: "encounter"; action: EncounterAction; turn: Turn };
 
 export function appReducer(state: AppData, { target, action }: AppAction): AppData {
   if (target === "roster") {
@@ -35,6 +38,12 @@ export function appReducer(state: AppData, { target, action }: AppAction): AppDa
   const encounter = encounterReducer(state.encounter, action);
   return encounter === state.encounter ? state : { ...state, encounter };
 }
+
+/** Wraps an action with what the user was looking at. */
+export const encounterChange = (
+  { encounter: { round, activeCombatantId } }: AppData,
+  action: EncounterAction
+): AppAction => ({ target: "encounter", action, turn: { round, activeCombatantId } });
 
 /** An encounter as the API sends it. */
 export interface ApiEncounter {

@@ -70,7 +70,7 @@ export function createAppRemote(request: ApiRequest): Remote<AppData, AppAction>
         return appReducer(confirmed, change);
       }
 
-      const { action } = change;
+      const { action, turn } = change;
       const encounter = await request<ApiEncounter>(
         `/encounters/${confirmed.encounterId}/actions`,
         {
@@ -79,7 +79,7 @@ export function createAppRemote(request: ApiRequest): Remote<AppData, AppAction>
             // The API makes each id's change once, so retrying is always safe.
             actionId: id,
             action,
-            ...(TURN_ACTIONS.has(action.type) ? { expectedVersion: confirmed.encounterVersion } : {}),
+            ...(TURN_ACTIONS.has(action.type) ? { expectedTurn: turn } : {}),
           },
         }
       );

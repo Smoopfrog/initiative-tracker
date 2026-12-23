@@ -44,7 +44,7 @@ Settings are environment variables, all optional:
 | `GET /encounters` | Your own `encounters`, and the ones you `joined` as a player |
 | `POST /encounters` | Start an empty encounter |
 | `GET /encounters/:id` | One encounter with its combatants, and your `role` in it. Players don't get monsters' numbers |
-| `POST /encounters/:id/actions` | Change an encounter: `{ "actionId": "<new uuid>", "action": { "type": "nextTurn" }, "expectedVersion": 4 }` |
+| `POST /encounters/:id/actions` | Change an encounter: `{ "actionId": "<new uuid>", "action": { "type": "nextTurn" }, "expectedTurn": { "round": 1, "activeCombatantId": "…" } }` |
 | `GET /encounters/:id/live` | A WebSocket that sends the encounter when it opens and after every change |
 | `DELETE /encounters/:id` | Delete an encounter |
 | `POST /encounters/:id/join-code` | For the DM: make a join code, or replace it so the old one stops working |
@@ -88,7 +88,7 @@ To change the tables, add a new numbered file to [migrations](migrations) and ru
 - **One set of rules.** Changes to an encounter are the same actions the app uses, run through the same `encounterReducer` from `packages/shared`. The alternative, an endpoint per change with the rules in SQL, would mean keeping two versions of the rules in step.
 - **Actions, not whole states.** If clients sent the whole encounter, the last one to save would erase everyone else's changes. Two damage actions sent at once both count.
 - **A row lock per encounter.** An action locks its encounter (`SELECT … FOR UPDATE`) until it's saved, so actions on one encounter take turns while other encounters carry on.
-- **`expectedVersion` stops doubles.** Damage from two people should both count, but "next turn" tapped on two phones should move one turn. Clients send the version they were looking at, and get a 409 if it's out of date.
+- **`expectedTurn` stops doubles.** Damage from two people should both count, but "next turn" tapped on two phones should move one turn. Clients send the turn they were looking at, and get a 409 if it has moved on. Checking the encounter's version instead would refuse the DM's tap every time a player had just changed their HP.
 - **Every change has an ID, so retries are safe.** If the answer to a request is lost, the client can't tell whether the change was made. It sends the same `actionId` again, and the API makes the change only if it hasn't seen that ID. The ID is saved in the same transaction as the change, so there's never one without the other. A version number can't do this job once several people are making changes: it also moves when someone else does something, so a retry would be refused even though its change was never made. IDs are kept for a week.
 - **Only changed combatants are written.** The reducer returns the same object for anything it didn't touch, so `===` finds what changed.
 - **Conditions have their own table** instead of a JSON column, so the database can check them. JSON would be simpler to read and write, but would accept anything.

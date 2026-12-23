@@ -20,7 +20,7 @@ import { CenteredMessage } from "@/components/CenteredMessage";
 import { colors } from "@/constants/theme";
 import { archiveDeviceData, loadDeviceData, type DeviceData } from "@/storage/deviceData";
 import { createSyncedStore, type SyncedStore } from "@/sync/createSyncedStore";
-import { appReducer, type AppAction, type AppData } from "./appData";
+import { appReducer, encounterChange, type AppAction, type AppData } from "./appData";
 import {
   createAppRemote,
   importDeviceData,
@@ -202,7 +202,8 @@ export function useEncounter() {
   const store = useStore();
   const { state } = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const dispatch = useCallback(
-    (action: EncounterAction) => store.dispatch({ target: "encounter", action }),
+    (action: EncounterAction) =>
+      store.dispatch(encounterChange(store.getSnapshot().state, action)),
     [store]
   );
   return { state: state.encounter, dispatch };

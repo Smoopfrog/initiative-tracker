@@ -16,11 +16,16 @@ let user: TestUser;
 const id = randomUUID();
 const characterId = randomUUID();
 
-const send = (action: unknown, expectedVersion?: number, actionId: string = randomUUID()) =>
+interface Turn {
+  round: number;
+  activeCombatantId: string | null;
+}
+
+const send = (action: unknown, expectedTurn?: Turn, actionId: string = randomUUID()) =>
   user.inject({
     method: "POST",
     url: `/encounters/${id}/actions`,
-    body: { actionId, action, expectedVersion },
+    body: { actionId, action, expectedTurn },
   });
 const load = async (): Promise<Encounter> => (await user.inject(`/encounters/${id}`)).json();
 
@@ -140,10 +145,11 @@ describe("actions", () => {
   it("moves one turn when two phones tap Next at the same moment", async () => {
     await send(pip);
     await send(goblin);
-    const { version } = (await send({ type: "startCombat" })).json();
+    await send({ type: "startCombat" });
+    const pipsTurn = { round: 1, activeCombatantId: "pip" };
     const responses = await Promise.all([
-      send({ type: "nextTurn" }, version),
-      send({ type: "nextTurn" }, version),
+      send({ type: "nextTurn" }, pipsTurn),
+      send({ type: "nextTurn" }, pipsTurn),
     ]);
 
     expect(responses.map((r) => r.statusCode).toSorted()).toEqual([200, 409]);
@@ -173,13 +179,14 @@ describe("actions", () => {
     expect((await load()).state.combatants[0].hp).toBe(49);
   });
 
-  it("accepts a retried turn, though the version has moved on", async () => {
+  it("accepts a retried turn, though the turn has moved on", async () => {
     await send(pip);
     await send(goblin);
-    const { version } = (await send({ type: "startCombat" })).json();
+    await send({ type: "startCombat" });
     const actionId = randomUUID();
-    await send({ type: "nextTurn" }, version, actionId);
-    const again = await send({ type: "nextTurn" }, version, actionId);
+    const pipsTurn = { round: 1, activeCombatantId: "pip" };
+    await send({ type: "nextTurn" }, pipsTurn, actionId);
+    const again = await send({ type: "nextTurn" }, pipsTurn, actionId);
 
     expect(again.statusCode).toBe(200);
     expect(again.json().state).toMatchObject({ activeCombatantId: "goblin", round: 1 });
@@ -188,10 +195,12 @@ describe("actions", () => {
   it("doesn't count a refused change as made", async () => {
     await send(goblin);
     const actionId = randomUUID();
-    const damage = { type: "applyDamage", id: "goblin", amount: 3 };
+    const start = { type: "startCombat" };
 
-    expect((await send(damage, 1, actionId)).statusCode).toBe(409);
-    expect((await send(damage, 2, actionId)).json().state.combatants[0].hp).toBe(4);
+    expect(
+      (await send(start, { round: 1, activeCombatantId: "goblin" }, actionId)).statusCode
+    ).toBe(409);
+    expect((await send(start, { round: 0, activeCombatantId: null }, actionId)).json().state.round).toBe(1);
   });
 
   it("forgets changes older than a week", async () => {
@@ -210,6 +219,16 @@ describe("actions", () => {
       body: { action: goblin },
     });
     expect(response.statusCode).toBe(400);
+  });
+
+  it("moves the turn even if someone dealt damage meanwhile", async () => {
+    await send(pip);
+    await send(goblin);
+    await send({ type: "startCombat" });
+    await send({ type: "applyDamage", id: "pip", amount: 5 });
+    const response = await send({ type: "nextTurn" }, { round: 1, activeCombatantId: "pip" });
+
+    expect(response.statusCode).toBe(200);
   });
 
   it.each([

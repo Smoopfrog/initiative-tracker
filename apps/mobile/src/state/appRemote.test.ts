@@ -1,7 +1,7 @@
 import { initialEncounterState } from "@initiative/shared";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/errors";
-import { toAppData } from "./appData";
+import { encounterChange, toAppData } from "./appData";
 import { createAppRemote, type ApiRequest } from "./appRemote";
 
 const data = toAppData([], { id: "e1", version: 4, state: initialEncounterState });
@@ -17,17 +17,14 @@ const refuse = (status: number) => async () => {
 };
 
 describe("createAppRemote", () => {
-  it("sends the change's id every time, but the version only for turns", async () => {
+  it("sends the change's id every time, but the turn on screen only for turn changes", async () => {
     const { request, remote } = setUp(async () => answer);
-    const damage = {
-      target: "encounter",
-      action: { type: "applyDamage", id: "g", amount: 3 },
-    } as const;
+    const damage = encounterChange(data, { type: "applyDamage", id: "g", amount: 3 });
 
     await remote.send({ id: "1", action: damage }, data, false);
     await remote.send({ id: "1", action: damage }, data, true);
     const after = await remote.send(
-      { id: "2", action: { target: "encounter", action: { type: "nextTurn" } } },
+      { id: "2", action: encounterChange(data, { type: "nextTurn" }) },
       data,
       false
     );
@@ -36,7 +33,7 @@ describe("createAppRemote", () => {
     expect(bodies.map(({ body }) => body)).toEqual([
       { actionId: "1", action: damage.action },
       { actionId: "1", action: damage.action },
-      { actionId: "2", action: { type: "nextTurn" }, expectedVersion: 4 },
+      { actionId: "2", action: { type: "nextTurn" }, expectedTurn: { round: 0, activeCombatantId: null } },
     ]);
     expect(after.encounterVersion).toBe(5);
   });

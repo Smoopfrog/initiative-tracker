@@ -13,7 +13,7 @@ import { withTransaction, type Pool } from "../db";
 import { HttpError, notFound } from "../errors";
 import type { LiveEncounters } from "../live/liveEncounters";
 import { idParams, nameSchema } from "../schemas";
-import { actionSchema } from "./actionSchema";
+import { actionSchema, combatantId } from "./actionSchema";
 import {
   deleteEncounter,
   insertEncounter,
@@ -37,11 +37,13 @@ const actionBody = z.object({
   actionId: z.uuid(),
   action: actionSchema,
   /**
-   * The version the client was looking at. If the encounter has changed since,
-   * the action is refused. Send it for actions that two people shouldn't both
-   * make, like "next turn" tapped on two phones.
+   * The turn the client was looking at. If it has moved on since, the action is
+   * refused. Send it with actions that change the turn, so "next turn" tapped on
+   * two phones moves one turn. Other changes, like damage, don't get in the way.
    */
-  expectedVersion: z.int().min(1).optional(),
+  expectedTurn: z
+    .object({ round: z.int().min(0), activeCombatantId: combatantId.nullable() })
+    .optional(),
 });
 
 /** The party member an action links a combatant to, if it does. */
@@ -95,7 +97,7 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
     "/encounters/:id/actions",
     { schema: { params: idParams, body: actionBody } },
     async (request): Promise<EncounterResponse> => {
-      const { actionId, action, expectedVersion } = request.body;
+      const { actionId, action, expectedTurn } = request.body;
       const userId = getUser(request).id;
 
       const response = await withTransaction(pool, async (client) => {
@@ -114,15 +116,19 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
           throw new HttpError(403, "You can only change your own character's HP and conditions");
         }
 
-        // A retry of a change that did get through. Checked before the version,
-        // which has moved on since. If the action is refused below, this is
+        // A retry of a change that did get through. Checked before the turn, which
+        // may have moved on since. If the action is refused below, this is
         // rolled back with everything else, so it isn't remembered as made.
         if (!(await recordAction(client, encounter.id, actionId))) {
           return toResponse(encounter, access);
         }
 
-        if (expectedVersion !== undefined && expectedVersion !== encounter.version) {
-          throw new HttpError(409, "The encounter was changed on another device");
+        if (
+          expectedTurn &&
+          (expectedTurn.round !== encounter.state.round ||
+            expectedTurn.activeCombatantId !== encounter.state.activeCombatantId)
+        ) {
+          throw new HttpError(409, "The turn was already changed on another device");
         }
 
         const characterId = linkedCharacterId(action);
