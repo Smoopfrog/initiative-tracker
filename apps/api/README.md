@@ -114,6 +114,4 @@ To change the tables, add a new numbered file to [migrations](migrations) and ru
 - **Running more than one copy of the API.** Each copy only knows its own connections, so they would need Postgres `LISTEN/NOTIFY` or Redis to tell each other about changes.
 - **HTTPS.** Passwords cross your Wi-Fi unencrypted. Put the API behind HTTPS before using it over the internet.
 - **Limiting sign-in attempts**, password resets, and closing sign-up to strangers on your network.
-- Sharing an encounter between accounts, with DM and player roles.
-- Live updates to other devices.
 - Paging: the lists return everything, which is fine for one group.

@@ -2,7 +2,7 @@ import { initialEncounterState } from "@initiative/shared";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/errors";
 import { encounterChange, toAppData, withEncounter } from "./appData";
-import { createAppRemote, type ApiRequest } from "./appRemote";
+import { createAppRemote, loadAppData, type ApiRequest } from "./appRemote";
 
 const data = toAppData([], {
   id: "e1",
@@ -40,6 +40,26 @@ describe("withEncounter", () => {
     const before = toAppData([], asPlayer(null));
 
     expect(withEncounter(asPlayer("c-pip"))(before)).toMatchObject({ characterId: "c-pip" });
+  });
+});
+
+describe("loadAppData", () => {
+  const own = (combatantCount: number) => ({ id: "own", combatantCount });
+
+  it.each([
+    ["their own fight", [own(3)], [{ id: "joined" }], "own"],
+    ["the one they joined, if their own is empty", [own(0)], [{ id: "joined" }], "joined"],
+    ["the one they joined, if they have none", [], [{ id: "joined" }], "joined"],
+    ["their own empty one, if they joined none", [own(0)], [], "own"],
+    ["a new one, if there are none", [], [], "new"],
+  ])("without an id, opens %s", async (_, encounters, joined, expected) => {
+    const request = vi.fn(async (path: string, options?: { method?: string }) => {
+      if (path === "/characters") return { characters: [] };
+      if (path === "/encounters" && !options?.method) return { encounters, joined };
+      return { ...answer, id: options?.method ? "new" : path.split("/").pop() };
+    });
+
+    expect((await loadAppData(request as ApiRequest)).encounterId).toBe(expected);
   });
 });
 

@@ -18,21 +18,29 @@ interface EncounterSummary {
 
 const loadCharacters = async (request: ApiRequest) =>
   (await request<{ characters: Character[] }>("/characters")).characters;
-const loadSummaries = async (request: ApiRequest) =>
-  (await request<{ encounters: EncounterSummary[] }>("/encounters")).encounters;
 
 const loadEncounter = (request: ApiRequest, id: string) =>
   request<ApiEncounter>(`/encounters/${id}`);
 
-/** Opens the encounter changed most recently, starting one if there are none. */
+/**
+ * Opens the user's own encounter changed most recently, starting one if there
+ * are none. Someone who only plays has nothing in theirs, so on a new device
+ * they get the one they joined instead.
+ */
 async function openLatestEncounter(request: ApiRequest): Promise<ApiEncounter> {
-  const [latest] = await loadSummaries(request);
+  const { encounters, joined } = await request<{
+    encounters: EncounterSummary[];
+    joined: { id: string }[];
+  }>("/encounters");
+  const [own] = encounters;
+  const latest = own?.combatantCount ? own : (joined[0] ?? own);
+
   return latest
     ? loadEncounter(request, latest.id)
     : request<ApiEncounter>("/encounters", { method: "POST", body: { name: "Encounter" } });
 }
 
-/** Loads the party and an encounter: the one asked for, or the latest. */
+/** Loads the party and an encounter: the one asked for, or the best one to start with. */
 export async function loadAppData(request: ApiRequest, encounterId?: string): Promise<AppData> {
   const [characters, encounter] = await Promise.all([
     loadCharacters(request),

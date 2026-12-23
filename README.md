@@ -83,7 +83,7 @@ If the device has data saved from before accounts existed, an empty account is o
 2. **Each player** creates an account, taps **Party**, then **Join or switch encounter**, and enters the code.
 3. They pick their character. Only characters saved in the DM's party can be picked.
 
-Players follow the turn order and change their own character's HP and conditions. Monsters show only as healthy, bloodied or down. The API enforces this and never sends the numbers; the app only hides buttons that wouldn't work. The app reopens the encounter that was open last.
+Players follow the turn order and change their own character's HP and conditions. Monsters show only as healthy, bloodied or down. The API enforces this and never sends the numbers; the app only hides buttons that wouldn't work. The app reopens the encounter that was open last. On a new device, someone who only plays gets the one they joined.
 
 ### Finding the API
 

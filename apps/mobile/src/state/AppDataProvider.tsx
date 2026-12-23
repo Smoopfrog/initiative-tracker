@@ -47,8 +47,8 @@ const StoreContext = createContext<AppStore | null>(null);
 interface EncounterSwitcher {
   encounterId: string;
   request: ApiRequest;
-  /** Opens another encounter. Without an id, the user's own. Throws if it can't. */
-  openEncounter: (id?: string) => Promise<void>;
+  /** Opens another encounter. Throws if it can't. */
+  openEncounter: (id: string) => Promise<void>;
   /** Leaves an encounter the user joined. Throws if it can't. */
   leaveEncounter: (id: string) => Promise<void>;
 }
@@ -72,7 +72,7 @@ type Phase =
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong";
 
-/** The encounter that was open last, or the user's own if that one is gone. */
+/** The encounter that was open last, if there is one and it's still there. */
 async function loadLastOpened(request: ApiRequest, userId: string): Promise<AppData> {
   const lastId = await loadLastEncounter(userId).catch(() => null);
 
@@ -320,7 +320,7 @@ function ReadyProvider({
     };
   }, [store, token, encounterId]);
 
-  const openEncounter = async (id?: string) => {
+  const openEncounter = async (id: string) => {
     // Opening another encounter drops this one's store, and any changes still in it.
     const checkAllSaved = () => {
       if (store.hasPending()) {
