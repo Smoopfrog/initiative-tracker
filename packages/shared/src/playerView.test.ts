@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { encounterReducer, initialEncounterState, type EncounterAction } from "./encounter";
-import { canPlayerDo, toPlayerView } from "./playerView";
+import { canPlayerDo, playerReducer, toPlayerView } from "./playerView";
 
 const build = (...actions: EncounterAction[]) =>
   actions.reduce(encounterReducer, initialEncounterState);
@@ -80,5 +80,32 @@ describe("canPlayerDo", () => {
     expect(
       canPlayerDo(state, { type: "updateCombatant", id: "pip", changes: { maxHp: 999 } }, "c-pip")
     ).toBe(false);
+  });
+});
+
+describe("playerReducer", () => {
+  const view = toPlayerView(state, "c-pip");
+
+  it.each<EncounterAction>([
+    { type: "applyDamage", id: "pip", amount: 5 },
+    { type: "grantTempHp", id: "pip", amount: 4 },
+    { type: "addCondition", id: "pip", condition: { name: "Prone" } },
+  ])("shows what the DM's phone and the server will: $type", (action) => {
+    expect(playerReducer(view, action, "c-pip")).toEqual(
+      toPlayerView(encounterReducer(state, action), "c-pip")
+    );
+  });
+
+  it("returns the same state for anything a player can't do, or that changes nothing", () => {
+    const actions: EncounterAction[] = [
+      { type: "applyDamage", id: "ogre", amount: 5 },
+      { type: "applyDamage", id: "lyra", amount: 5 },
+      { type: "nextTurn" },
+      { type: "heal", id: "pip", amount: 5 }, // already at full HP
+    ];
+
+    for (const action of actions) {
+      expect(playerReducer(view, action, "c-pip"), action.type).toBe(view);
+    }
   });
 });

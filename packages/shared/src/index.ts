@@ -92,6 +92,8 @@ export {
 } from "./savedRoster";
 export {
   canPlayerDo,
+  isPlayedBy,
+  playerReducer,
   toPlayerView,
   type HiddenCombatant,
   type PlayerEncounterState,

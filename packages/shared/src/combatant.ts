@@ -201,8 +201,8 @@ export function removeCondition(combatant: Combatant, name: string): Combatant {
  * three players). Leaves out ones `target` already has. Sorted by name.
  */
 export function customConditionSuggestions(
-  combatants: readonly Combatant[],
-  target?: Combatant
+  combatants: readonly Pick<Combatant, "conditions">[],
+  target?: Pick<Combatant, "conditions">
 ): CustomCondition[] {
   const byName = new Map<string, CustomCondition>();
 

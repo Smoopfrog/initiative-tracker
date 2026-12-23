@@ -1,5 +1,5 @@
 import { isCustomCondition, type ActiveCondition, type Combatant } from "./combatant";
-import type { EncounterAction, EncounterState } from "./encounter";
+import { encounterReducer, initialEncounterState, type EncounterAction, type EncounterState } from "./encounter";
 import { getHpStatus, type HpStatus } from "./hp";
 
 /** What a player sees of a monster: no numbers except its place in the order. */
@@ -19,8 +19,12 @@ export interface PlayerEncounterState extends Omit<EncounterState, "combatants">
   combatants: VisibleCombatant[];
 }
 
-const isPlayedBy = (combatant: Combatant, characterId: string | null) =>
-  characterId !== null && combatant.characterId === characterId;
+/** Whether this is the character with that id. Also tells TypeScript its numbers are there. */
+export const isPlayedBy = (
+  combatant: VisibleCombatant,
+  characterId: string | null
+): combatant is Combatant =>
+  !combatant.hidden && characterId !== null && combatant.characterId === characterId;
 
 /** The encounter as a player may see it. `characterId` is the character they play, if any. */
 export function toPlayerView(
@@ -53,7 +57,7 @@ function hide(combatant: Combatant): HiddenCombatant {
 
 /** Players change only their own character's HP and conditions. The DM can do anything. */
 export function canPlayerDo(
-  state: EncounterState,
+  state: Pick<PlayerEncounterState, "combatants">,
   action: EncounterAction,
   characterId: string | null
 ): boolean {
@@ -79,4 +83,30 @@ export function canPlayerDo(
       // A compile error here means a new action needs a decision above.
       return action satisfies never;
   }
+}
+
+/**
+ * encounterReducer for a player's phone, which doesn't have the monsters'
+ * numbers. Their own character is all they can change, so that's all it needs.
+ */
+export function playerReducer(
+  state: PlayerEncounterState,
+  action: EncounterAction,
+  characterId: string | null
+): PlayerEncounterState {
+  if (!("id" in action) || !canPlayerDo(state, action, characterId)) {
+    return state;
+  }
+
+  const before = state.combatants.find((c) => c.id === action.id);
+
+  if (!before || before.hidden) {
+    return state;
+  }
+
+  const [after] = encounterReducer({ ...initialEncounterState, combatants: [before] }, action).combatants;
+
+  return after === before
+    ? state
+    : { ...state, combatants: state.combatants.map((c) => (c === before ? after : c)) };
 }
