@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { encounterReducer, initialEncounterState, type EncounterAction } from "./encounter";
+import { canPlayerDo, toPlayerView } from "./playerView";
+
+const build = (...actions: EncounterAction[]) =>
+  actions.reduce(encounterReducer, initialEncounterState);
+
+const state = build(
+  {
+    type: "addCombatant",
+    combatant: { id: "pip", characterId: "c-pip", name: "Pip", kind: "pc", initiative: 20, maxHp: 27 },
+  },
+  {
+    type: "addCombatant",
+    combatant: { id: "lyra", characterId: "c-lyra", name: "Lyra", kind: "pc", initiative: 12 },
+  },
+  { type: "addCombatant", combatant: { id: "extra", name: "Extra", kind: "pc", initiative: 11 } },
+  {
+    type: "addCombatant",
+    combatant: { id: "ogre", name: "Ogre", initiative: 9, initiativeBonus: -1, ac: 11, maxHp: 59, tempHp: 3 },
+  },
+  { type: "applyDamage", id: "ogre", amount: 40 },
+  { type: "addCondition", id: "ogre", condition: { name: "Prone" } },
+  { type: "addCondition", id: "ogre", condition: { custom: true, name: "Charmed by hag", note: "secret" } },
+  { type: "startCombat" }
+);
+
+describe("toPlayerView", () => {
+  it("shows player characters in full, and only the outline of a monster", () => {
+    const view = toPlayerView(state, "c-pip");
+
+    expect(view).toMatchObject({ round: 1, activeCombatantId: "pip" });
+    expect(view.combatants.slice(0, 3)).toEqual(state.combatants.slice(0, 3));
+    expect(view.combatants[3]).toEqual({
+      hidden: true,
+      id: "ogre",
+      name: "Ogre",
+      kind: "npc",
+      initiative: 9,
+      hpStatus: "bloodied",
+      conditions: [{ name: "Prone" }, { custom: true, name: "Charmed by hag" }],
+    });
+  });
+
+  it("doesn't change the DM's state", () => {
+    const before = structuredClone(state);
+    toPlayerView(state, null);
+    expect(state).toEqual(before);
+  });
+
+  it("shows a player their own character even if the DM marked it as an NPC", () => {
+    const turned = build(
+      { type: "addCombatant", combatant: { id: "pip", characterId: "c-pip", name: "Pip" } }
+    );
+
+    expect(toPlayerView(turned, "c-pip").combatants[0]).toHaveProperty("hp");
+    expect(toPlayerView(turned, "c-lyra").combatants[0]).not.toHaveProperty("hp");
+  });
+});
+
+describe("canPlayerDo", () => {
+  const damage = (id: string): EncounterAction => ({ type: "applyDamage", id, amount: 5 });
+
+  it("allows HP and conditions on their own character only", () => {
+    expect(canPlayerDo(state, damage("pip"), "c-pip")).toBe(true);
+    expect(canPlayerDo(state, { type: "removeCondition", id: "pip", name: "Prone" }, "c-pip")).toBe(true);
+
+    for (const id of ["lyra", "ogre", "extra", "nobody"]) {
+      expect(canPlayerDo(state, damage(id), "c-pip"), id).toBe(false);
+    }
+  });
+
+  it("allows nothing until they pick a character, even on a combatant with no character", () => {
+    expect(canPlayerDo(state, damage("pip"), null)).toBe(false);
+    expect(canPlayerDo(state, damage("extra"), null)).toBe(false);
+  });
+
+  it("leaves turns and stats to the DM", () => {
+    expect(canPlayerDo(state, { type: "nextTurn" }, "c-pip")).toBe(false);
+    expect(
+      canPlayerDo(state, { type: "updateCombatant", id: "pip", changes: { maxHp: 999 } }, "c-pip")
+    ).toBe(false);
+  });
+});

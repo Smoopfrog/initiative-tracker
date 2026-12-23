@@ -21,6 +21,7 @@ npm run test:watch -w @initiative/shared
 | `savedRoster.ts` | The same for the party roster |
 | `validation.ts` | Small checks for untrusted data, shared by both save formats |
 | `encounter.ts` | `encounterReducer`: every change to an encounter goes through it |
+| `playerView.ts` | What a player may see and change in a shared encounter |
 | `conditions.ts` | The 15 conditions and their descriptions |
 
 ## Using the reducer
@@ -60,6 +61,8 @@ dispatch({ type: "nextTurn" });
 **Party roster**: saved player characters (name, AC, max HP, initiative bonus), kept sorted by name. Adding the party makes a full-HP combatant for each character not already in the encounter, linked back by `characterId`. Initiative starts at 0, since players roll their own.
 
 **Custom conditions** (Blessed, Hunter's Mark, Concentrating): a name of up to 30 characters and an optional note of up to 60. Names are matched without caring about capitals, so "bless" and "Bless" are the same condition, and adding one again updates its note. A custom condition named after a standard one ("prone") is stored as the standard one. `customConditionSuggestions` lists the custom conditions already used in the encounter, for quick reuse.
+
+**DM and players**: the DM sees and changes everything. Players see every player character in full, but only a monster's name, initiative, conditions (without notes) and whether it's healthy, bloodied or down. They can change HP and conditions on their own character, and nothing else.
 
 ## Design decisions
 
