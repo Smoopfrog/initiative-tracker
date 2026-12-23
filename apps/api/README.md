@@ -46,6 +46,10 @@ Settings are environment variables, all optional:
 | `GET /encounters/:id` | One encounter with its combatants |
 | `POST /encounters/:id/actions` | Change an encounter: `{ "actionId": "<new uuid>", "action": { "type": "nextTurn" }, "expectedVersion": 4 }` |
 | `DELETE /encounters/:id` | Delete an encounter |
+| `POST /encounters/:id/join-code` | For the DM: make a join code, or replace it so the old one stops working |
+| `GET /encounters/:id/sharing` | For the DM: the code and who has joined |
+| `POST /join` | Join an encounter: `{ "code": "ABCD-EFGH" }` |
+| `DELETE /encounters/:id/members/:userId` | The DM removes a player, or a player leaves |
 | `POST /import` | Move a party and fight saved on a device into the account |
 
 Everything except health, sign-up and sign-in needs an `Authorization: Bearer <token>` header.
@@ -62,6 +66,7 @@ characters ──< combatants >── encounters
                    └──< combatant_conditions
 
 encounters ──< applied_actions
+encounters ──< encounter_members >── users
 ```
 
 To change the tables, add a new numbered file to [migrations](migrations) and run `npm run db:setup`. Never edit a migration that has already run.
@@ -80,10 +85,13 @@ To change the tables, add a new numbered file to [migrations](migrations) and ru
 - **Random session tokens, not JWTs.** Each request looks the token up, which costs one quick query but means signing out really cancels it. A JWT stays valid until it expires.
 - **Passwords use scrypt, tokens use SHA-256.** Passwords are guessable, so their hash has to be slow. Tokens are long and random, so a fast hash is enough.
 - **Someone else's data answers 404, not 403**, so the API doesn't confirm that an id exists.
+- **Removing a player also resets the join code**, because they still know the old one. Joining locks the encounter while it checks the code, so nobody can slip back in while they are being removed.
+- **Join codes are random, not chosen**, and there are about 850 billion of them, so guessing one is hopeless. They skip letters that look alike, such as O and 0.
 - **Plain SQL, no ORM.** There are few queries, and locking and constraints are easier to see in SQL.
 
 ## Not handled yet
 
+- **Players can join, but not open the encounter yet.** That comes with roles, so monster stats are never sent to players.
 - **HTTPS.** Passwords cross your Wi-Fi unencrypted. Put the API behind HTTPS before using it over the internet.
 - **Limiting sign-in attempts**, password resets, and closing sign-up to strangers on your network.
 - Sharing an encounter between accounts, with DM and player roles.

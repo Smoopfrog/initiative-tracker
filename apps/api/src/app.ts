@@ -12,6 +12,7 @@ import { characterRoutes } from "./characters/characterRoutes";
 import type { Pool } from "./db";
 import { encounterRoutes } from "./encounters/encounterRoutes";
 import { importRoutes } from "./import/importRoutes";
+import { sharingRoutes } from "./sharing/sharingRoutes";
 
 /** Postgres's code for pointing at a row that doesn't exist, like a deleted character. */
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -91,6 +92,7 @@ export function buildApp({ pool, corsOrigins = [], logger = false }: AppOptions)
     characterRoutes(signedIn, pool);
     encounterRoutes(signedIn, pool);
     importRoutes(signedIn, pool);
+    sharingRoutes(signedIn, pool);
   });
 
   return app;
