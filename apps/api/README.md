@@ -45,6 +45,7 @@ Settings are environment variables, all optional:
 | `POST /encounters` | Start an empty encounter |
 | `GET /encounters/:id` | One encounter with its combatants, and your `role` in it. Players don't get monsters' numbers |
 | `POST /encounters/:id/actions` | Change an encounter: `{ "actionId": "<new uuid>", "action": { "type": "nextTurn" }, "expectedVersion": 4 }` |
+| `GET /encounters/:id/live` | A WebSocket that sends the encounter when it opens and after every change |
 | `DELETE /encounters/:id` | Delete an encounter |
 | `POST /encounters/:id/join-code` | For the DM: make a join code, or replace it so the old one stops working |
 | `GET /encounters/:id/sharing` | For the DM: the code and who has joined |
@@ -56,6 +57,15 @@ Settings are environment variables, all optional:
 
 Everything except health, sign-up and sign-in needs an `Authorization: Bearer <token>` header.
 Errors always look like `{ "error": { "message": "…", "issues": […] } }`. `issues` is only there when the input was invalid (400).
+
+## Live updates
+
+Connect to `ws://localhost:3000/encounters/:id/live` and send `{ "type": "signIn", "token": "…" }` within 5 seconds. The server then sends:
+
+- `{ "type": "encounter", "encounter": { … } }`: the same thing `GET /encounters/:id` returns, on connecting and after every change.
+- `{ "type": "ping" }` every 25 seconds. A client that hears nothing for longer has lost its connection.
+
+It closes with 4401 (sign in again), 4404 (the encounter is gone, or you were removed) or 1011 (a server problem, so reconnect).
 
 ## Database
 
@@ -88,6 +98,11 @@ To change the tables, add a new numbered file to [migrations](migrations) and ru
 - **Passwords use scrypt, tokens use SHA-256.** Passwords are guessable, so their hash has to be slow. Tokens are long and random, so a fast hash is enough.
 - **Someone else's data answers 404, not 403**, so the API doesn't confirm that an id exists.
 - **Monster stats never reach a player's phone.** Hiding them only on screen would leave them in the response for anyone who looks. Every encounter leaves the API through one function, `toResponse`, which cuts it down for players.
+- **WebSockets only send updates out.** Changes still go over HTTP, which already has validation, status codes and safe retries. Over a socket, all of that would have to be built again.
+- **Updates carry the whole encounter, not the change.** It is small, and a missed update is fixed by the next one. Players also could not replay a change to a monster whose numbers they do not have.
+- **One send at a time per encounter.** Changes made during a send are merged into one more send, so a burst does not load the encounter once per change.
+- **Every send checks access again**, so a removed player is cut off by the same code that sends updates.
+- **The token goes in the first message.** Browsers cannot add headers to a WebSocket, and a token in the address would end up in logs.
 - **The server checks permissions, whatever the app shows.** `canPlayerDo` in `packages/shared` decides, so the app can use the same rule to hide buttons. A player gets a 403 rather than a 404 here, because they already know the encounter exists.
 - **Access is checked after locking the encounter**, so once a player is removed, none of their changes can still get in.
 - **Removing a player also resets the join code**, because they still know the old one. Joining locks the encounter while it checks the code, so nobody can slip back in while they are being removed.
@@ -96,6 +111,7 @@ To change the tables, add a new numbered file to [migrations](migrations) and ru
 
 ## Not handled yet
 
+- **Running more than one copy of the API.** Each copy only knows its own connections, so they would need Postgres `LISTEN/NOTIFY` or Redis to tell each other about changes.
 - **HTTPS.** Passwords cross your Wi-Fi unencrypted. Put the API behind HTTPS before using it over the internet.
 - **Limiting sign-in attempts**, password resets, and closing sign-up to strangers on your network.
 - Sharing an encounter between accounts, with DM and player roles.

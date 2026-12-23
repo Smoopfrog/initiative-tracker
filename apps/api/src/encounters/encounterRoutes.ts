@@ -3,10 +3,7 @@ import {
   canPlayerDo,
   encounterReducer,
   initialEncounterState,
-  toPlayerView,
   type EncounterAction,
-  type EncounterState,
-  type PlayerEncounterState,
 } from "@initiative/shared";
 import { z } from "zod";
 import type { App } from "../app";
@@ -14,8 +11,8 @@ import { getUser } from "../auth/requireUser";
 import { ownsCharacter } from "../characters/characterRepository";
 import { withTransaction, type Pool } from "../db";
 import { HttpError, notFound } from "../errors";
+import type { LiveEncounters } from "../live/liveEncounters";
 import { idParams, nameSchema } from "../schemas";
-import type { Access } from "./access";
 import { actionSchema } from "./actionSchema";
 import {
   deleteEncounter,
@@ -27,6 +24,7 @@ import {
   saveEncounterChanges,
   type Encounter,
 } from "./encounterRepository";
+import { toResponse, type EncounterResponse } from "./encounterResponse";
 
 const createBody = z.object({
   /** As with characters, the app can make its own id. */
@@ -58,20 +56,7 @@ function linkedCharacterId(action: EncounterAction): string | undefined {
   }
 }
 
-export type EncounterResponse = Omit<Encounter, "state"> &
-  (
-    | { role: "dm"; state: EncounterState }
-    | { role: "player"; characterId: string | null; state: PlayerEncounterState }
-  );
-
-/** The only way an encounter leaves the API, so a player never gets a monster's numbers. */
-function toResponse(encounter: Encounter, access: Access): EncounterResponse {
-  return access.role === "dm"
-    ? { ...encounter, ...access }
-    : { ...encounter, ...access, state: toPlayerView(encounter.state, access.characterId) };
-}
-
-export function encounterRoutes(app: App, pool: Pool) {
+export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
   /** `encounters` are the user's own, `joined` the ones they play in. */
   app.get("/encounters", async (request) => {
     const { id } = getUser(request);
@@ -113,7 +98,7 @@ export function encounterRoutes(app: App, pool: Pool) {
       const { actionId, action, expectedVersion } = request.body;
       const userId = getUser(request).id;
 
-      return withTransaction(pool, async (client) => {
+      const response = await withTransaction(pool, async (client) => {
         const opened = await loadEncounter(client, userId, request.params.id, "UPDATE");
 
         if (!opened) {
@@ -157,6 +142,10 @@ export function encounterRoutes(app: App, pool: Pool) {
         const version = await saveEncounterChanges(client, encounter.id, encounter.state, state);
         return toResponse({ ...encounter, version, state }, access);
       });
+
+      // Not awaited: whoever made the change shouldn't wait for everyone else's update.
+      void live.refresh(request.params.id);
+      return response;
     }
   );
 
@@ -165,6 +154,7 @@ export function encounterRoutes(app: App, pool: Pool) {
       throw notFound("Encounter");
     }
 
+    void live.refresh(request.params.id);
     return reply.code(204).send();
   });
 }

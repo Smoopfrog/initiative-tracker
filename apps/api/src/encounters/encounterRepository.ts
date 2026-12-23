@@ -113,8 +113,7 @@ type CombatantRow = Omit<Combatant, "characterId" | "conditions"> & {
 
 /**
  * Loads an encounter for its DM or one of its players; null for anyone else.
- * Must run in a transaction: the lock on the encounter's row lasts until it ends. "UPDATE" makes other changes wait their turn;
- * "SHARE" only makes sure nothing changes halfway through reading.
+ * Must run in a transaction, as readEncounter does.
  */
 export async function loadEncounter(
   db: Queryable,
@@ -122,6 +121,23 @@ export async function loadEncounter(
   id: string,
   lock: "SHARE" | "UPDATE"
 ): Promise<OpenedEncounter | null> {
+  const encounter = await readEncounter(db, id, lock);
+  // Checked after the lock, which removing a player waits for too. So once they're
+  // removed, none of their changes can still get in.
+  const access = encounter && (await findAccess(db, userId, id));
+  return access ? { encounter, access } : null;
+}
+
+/**
+ * Reads an encounter without checking who's asking, so the caller has to. Must
+ * run in a transaction: the lock on the encounter's row lasts until it ends. "UPDATE" makes other changes wait their turn;
+ * "SHARE" only makes sure nothing changes halfway through reading.
+ */
+export async function readEncounter(
+  db: Queryable,
+  id: string,
+  lock: "SHARE" | "UPDATE"
+): Promise<Encounter | null> {
   const encounters = await db.query<{
     name: string;
     round: number;
@@ -133,11 +149,8 @@ export async function loadEncounter(
     [id]
   );
   const row = encounters.rows[0];
-  // Checked after the lock, which removing a player waits for too. So once they're
-  // removed, none of their changes can still get in.
-  const access = row && (await findAccess(db, userId, id));
 
-  if (!access) {
+  if (!row) {
     return null;
   }
 
@@ -162,16 +175,13 @@ export async function loadEncounter(
   );
 
   return {
-    access,
-    encounter: {
-      id,
-      name: row.name,
-      version: row.version,
-      state: {
-        combatants: sortByTurnOrder(combatants.rows.map(toCombatant)),
-        round: row.round,
-        activeCombatantId: row.activeCombatantId,
-      },
+    id,
+    name: row.name,
+    version: row.version,
+    state: {
+      combatants: sortByTurnOrder(combatants.rows.map(toCombatant)),
+      round: row.round,
+      activeCombatantId: row.activeCombatantId,
     },
   };
 }

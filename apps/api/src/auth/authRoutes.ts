@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { App } from "../app";
 import type { Pool } from "../db";
 import { HttpError } from "../errors";
+import type { LiveEncounters } from "../live/liveEncounters";
 import { createSession, deleteSession, findUserByUsername, insertUser } from "./authRepository";
 import { hashPassword, verifyPassword } from "./passwords";
 import { getToken, getUser } from "./requireUser";
@@ -54,12 +55,14 @@ export function publicAuthRoutes(app: App, pool: Pool) {
 }
 
 /** Must be added after requireUser. */
-export function privateAuthRoutes(app: App, pool: Pool) {
+export function privateAuthRoutes(app: App, pool: Pool, live: LiveEncounters) {
   app.get("/auth/me", async (request) => ({ user: getUser(request) }));
 
   /** Signs out this device only. */
   app.post("/auth/sign-out", async (request, reply) => {
-    await deleteSession(pool, getToken(request)!);
+    const token = getToken(request)!;
+    await deleteSession(pool, token);
+    live.signOut(token);
     return reply.code(204).send();
   });
 }

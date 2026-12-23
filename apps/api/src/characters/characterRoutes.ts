@@ -4,6 +4,7 @@ import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
 import type { Pool } from "../db";
 import { HttpError, notFound } from "../errors";
+import type { LiveEncounters } from "../live/liveEncounters";
 import { idParams, maxHpSchema, nameSchema, signedSchema, statSchema } from "../schemas";
 import {
   deleteCharacter,
@@ -29,7 +30,7 @@ const updateBody = characterDetails
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, "Give at least one field to change");
 
-export function characterRoutes(app: App, pool: Pool) {
+export function characterRoutes(app: App, pool: Pool, live: LiveEncounters) {
   app.get("/characters", async (request) => ({
     characters: await listCharacters(pool, getUser(request).id),
   }));
@@ -69,6 +70,8 @@ export function characterRoutes(app: App, pool: Pool) {
       throw notFound("Character");
     }
 
+    // Whoever played them now plays nobody.
+    live.refreshOwnedBy(getUser(request).id).catch((error) => request.log.error(error));
     return reply.code(204).send();
   });
 }

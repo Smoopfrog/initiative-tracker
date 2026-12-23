@@ -4,6 +4,7 @@ import { getUser } from "../auth/requireUser";
 import { withTransaction, type Pool } from "../db";
 import { HttpError, notFound } from "../errors";
 import { findAccess } from "../encounters/access";
+import type { LiveEncounters } from "../live/liveEncounters";
 import { idParams } from "../schemas";
 import { createJoinCode, joinCodeSchema } from "./joinCode";
 import {
@@ -23,7 +24,7 @@ const playBody = z.object({ characterId: z.uuid().nullable() });
 const joinBody = z.object({ code: joinCodeSchema });
 const memberParams = idParams.extend({ userId: z.uuid() });
 
-export function sharingRoutes(app: App, pool: Pool) {
+export function sharingRoutes(app: App, pool: Pool, live: LiveEncounters) {
   /** For the DM: the current code and who has joined. */
   app.get("/encounters/:id/sharing", { schema: { params: idParams } }, async (request) => {
     const sharing = await findSharing(pool, getUser(request).id, request.params.id);
@@ -106,6 +107,7 @@ export function sharingRoutes(app: App, pool: Pool) {
         throw error;
       }
 
+      void live.refresh(id);
       return reply.code(204).send();
     }
   );
@@ -128,6 +130,8 @@ export function sharingRoutes(app: App, pool: Pool) {
         }
       });
 
+      // Closes their connection.
+      void live.refresh(id);
       return reply.code(204).send();
     }
   );
