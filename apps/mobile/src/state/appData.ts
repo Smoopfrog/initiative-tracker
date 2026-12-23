@@ -1,26 +1,33 @@
 import {
   encounterReducer,
   initialRosterState,
+  playerReducer,
   rosterReducer,
   type Character,
   type EncounterAction,
   type EncounterState,
+  type PlayerEncounterState,
   type RosterAction,
   type RosterState,
 } from "@initiative/shared";
+
+/** The encounter, and what this user is in it. Players don't get monsters' numbers. */
+type EncounterForRole =
+  | { role: "dm"; encounter: EncounterState }
+  /** `characterId` is null until they pick who they're playing. */
+  | { role: "player"; characterId: string | null; encounter: PlayerEncounterState };
 
 /**
  * Everything the app shows. The party and the encounter share one state so
  * they share one queue of changes: a new character always reaches the server
  * before a combatant that's linked to them.
  */
-export interface AppData {
+export type AppData = {
   roster: RosterState;
-  encounter: EncounterState;
   encounterId: string;
   /** The version the server last gave us, to tell which of two states is newer. */
   encounterVersion: number;
-}
+} & EncounterForRole;
 
 export type Turn = Pick<EncounterState, "round" | "activeCombatantId">;
 
@@ -35,6 +42,11 @@ export function appReducer(state: AppData, { target, action }: AppAction): AppDa
     return roster === state.roster ? state : { ...state, roster };
   }
 
+  if (state.role === "player") {
+    const encounter = playerReducer(state.encounter, action, state.characterId);
+    return encounter === state.encounter ? state : { ...state, encounter };
+  }
+
   const encounter = encounterReducer(state.encounter, action);
   return encounter === state.encounter ? state : { ...state, encounter };
 }
@@ -46,29 +58,40 @@ export const encounterChange = (
 ): AppAction => ({ target: "encounter", action, turn: { round, activeCombatantId } });
 
 /** An encounter as the API sends it. */
-export interface ApiEncounter {
-  id: string;
-  version: number;
-  state: EncounterState;
-}
+export type ApiEncounter = { id: string; version: number } & (
+  | { role: "dm"; state: EncounterState }
+  | { role: "player"; characterId: string | null; state: PlayerEncounterState }
+);
 
-/** Puts a live update into the app's data, unless that already has something newer. */
+const combine = (roster: RosterState, encounter: ApiEncounter): AppData => {
+  const common = { roster, encounterId: encounter.id, encounterVersion: encounter.version };
+  return encounter.role === "dm"
+    ? { ...common, role: "dm", encounter: encounter.state }
+    : {
+        ...common,
+        role: "player",
+        characterId: encounter.characterId,
+        encounter: encounter.state,
+      };
+};
+
+/**
+ * Puts an encounter from the server into the app's data, unless that already has
+ * something newer. Picking a character doesn't change the version, so the same
+ * version can still bring news.
+ */
 export const withEncounter =
   (encounter: ApiEncounter) =>
   (data: AppData): AppData =>
-    encounter.id === data.encounterId && encounter.version > data.encounterVersion
-      ? { ...data, encounter: encounter.state, encounterVersion: encounter.version }
+    encounter.id === data.encounterId && encounter.version >= data.encounterVersion
+      ? combine(data.roster, encounter)
       : data;
 
-export function toAppData(characters: Character[], encounter: ApiEncounter): AppData {
-  return {
-    roster: characters.reduce(
+export const toAppData = (characters: Character[], encounter: ApiEncounter): AppData =>
+  combine(
+    characters.reduce(
       (roster, character) => rosterReducer(roster, { type: "addCharacter", character }),
       initialRosterState
     ),
-    encounter: encounter.state,
-    encounterId: encounter.id,
-    encounterVersion: encounter.version,
-  };
-}
-
+    encounter
+  );

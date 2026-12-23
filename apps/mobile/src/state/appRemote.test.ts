@@ -4,9 +4,14 @@ import { ApiError } from "@/api/errors";
 import { encounterChange, toAppData, withEncounter } from "./appData";
 import { createAppRemote, type ApiRequest } from "./appRemote";
 
-const data = toAppData([], { id: "e1", version: 4, state: initialEncounterState });
+const data = toAppData([], {
+  id: "e1",
+  version: 4,
+  role: "dm",
+  state: initialEncounterState,
+});
 const pip = { id: "p", name: "Pip", ac: 15, maxHp: 27, initiativeBonus: 4 };
-const answer = { id: "e1", version: 5, state: initialEncounterState };
+const answer = { id: "e1", version: 5, role: "dm", state: initialEncounterState } as const;
 
 const setUp = (work: () => Promise<unknown>) => {
   const request = vi.fn(work);
@@ -17,15 +22,24 @@ const refuse = (status: number) => async () => {
 };
 
 describe("withEncounter", () => {
+  const role = "dm";
   const state = { ...initialEncounterState, round: 3 };
 
-  it("takes a newer version of the same encounter, and nothing else", () => {
-    expect(withEncounter({ id: "e1", version: 5, state })(data)).toMatchObject({
+  it("takes a newer version of the same encounter, but not an older or another one", () => {
+    expect(withEncounter({ id: "e1", version: 5, role, state })(data)).toMatchObject({
       encounterVersion: 5,
       encounter: { round: 3 },
     });
-    expect(withEncounter({ id: "e1", version: 4, state })(data)).toBe(data);
-    expect(withEncounter({ id: "other", version: 9, state })(data)).toBe(data);
+    expect(withEncounter({ id: "e1", version: 3, role, state })(data)).toBe(data);
+    expect(withEncounter({ id: "other", version: 9, role, state })(data)).toBe(data);
+  });
+
+  it("takes a newly picked character, which has no new version", () => {
+    const asPlayer = (characterId: string | null) =>
+      ({ id: "e1", version: 4, role: "player", characterId, state }) as const;
+    const before = toAppData([], asPlayer(null));
+
+    expect(withEncounter(asPlayer("c-pip"))(before)).toMatchObject({ characterId: "c-pip" });
   });
 });
 

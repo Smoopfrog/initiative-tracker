@@ -8,16 +8,15 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { HpAdjuster } from "@/components/HpAdjuster";
 import { MissingItem } from "@/components/MissingItem";
 import { colors, spacing } from "@/constants/theme";
-import { useEncounter } from "@/state/AppDataProvider";
+import { useDmEncounter, useEditableCombatant, useEncounter } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
 
 export default function EditCombatantScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { state } = useEncounter();
-  const combatant = state.combatants.find((c) => c.id === id);
+  const combatant = useEditableCombatant(id);
 
   if (!combatant) {
-    return <MissingItem message="This combatant isn't in the encounter." />;
+    return <MissingItem message="There's no combatant here that you can change." />;
   }
 
   // Keyed by id so the form starts fresh for each combatant.
@@ -25,19 +24,7 @@ export default function EditCombatantScreen() {
 }
 
 function EditCombatant({ combatant }: { combatant: Combatant }) {
-  const { dispatch } = useEncounter();
-  const form = useCombatantForm(combatantToForm(combatant));
-
-  const save = () => {
-    const values = form.submit();
-
-    if (!values) {
-      return;
-    }
-
-    dispatch({ type: "updateCombatant", id: combatant.id, changes: values });
-    closeModal();
-  };
+  const { data, dispatch } = useEncounter();
 
   return (
     <ScrollView
@@ -73,6 +60,29 @@ function EditCombatant({ combatant }: { combatant: Combatant }) {
         />
       </View>
 
+      {data.role === "dm" ? <DmDetails combatant={combatant} /> : null}
+    </ScrollView>
+  );
+}
+
+/** Name, AC, max HP and removing them, which only the DM can do. */
+function DmDetails({ combatant }: { combatant: Combatant }) {
+  const { dispatch } = useDmEncounter();
+  const form = useCombatantForm(combatantToForm(combatant));
+
+  const save = () => {
+    const values = form.submit();
+
+    if (!values) {
+      return;
+    }
+
+    dispatch({ type: "updateCombatant", id: combatant.id, changes: values });
+    closeModal();
+  };
+
+  return (
+    <>
       <View style={styles.section}>
         <Text style={styles.heading} accessibilityRole="header">
           Details
@@ -89,7 +99,7 @@ function EditCombatant({ combatant }: { combatant: Combatant }) {
           dispatch({ type: "removeCombatant", id: combatant.id });
         }}
       />
-    </ScrollView>
+    </>
   );
 }
 

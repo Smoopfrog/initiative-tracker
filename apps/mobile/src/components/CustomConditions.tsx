@@ -18,7 +18,7 @@ import { colors, radius, spacing } from "@/constants/theme";
 interface CustomConditionsProps {
   combatant: Combatant;
   /** Everyone in the encounter, for suggestions. */
-  combatants: readonly Combatant[];
+  combatants: readonly Pick<Combatant, "conditions">[];
   dispatch: (action: EncounterAction) => void;
 }
 

@@ -57,7 +57,7 @@ npm run typecheck
 
 ## Accounts and saving
 
-The Expo app needs the API running. Each person signs in with a username and password, and sees only their own party and encounters.
+The Expo app needs the API running. Each person signs in with a username and password, and sees their own party and encounters, plus any encounter they've joined.
 
 Changes show on screen at once and are then sent to the API one at a time, in order:
 
@@ -76,6 +76,14 @@ The logic is in [createSyncedStore.ts](apps/mobile/src/sync/createSyncedStore.ts
 The sign-in token is kept in the iOS Keychain or Android Keystore. On web it's in localStorage, because browsers have nothing safer that scripts can use.
 
 If the device has data saved from before accounts existed, an empty account is offered it after signing in.
+
+### Playing together
+
+1. **The DM** saves the players' characters under Party, adds them to the encounter, then taps **Share with players** for a join code.
+2. **Each player** creates an account, taps **Party**, then **Join or switch encounter**, and enters the code.
+3. They pick their character. Only characters saved in the DM's party can be picked.
+
+Players follow the turn order and change their own character's HP and conditions. Monsters show only as healthy, bloodied or down. The API enforces this and never sends the numbers; the app only hides buttons that wouldn't work. The app reopens the encounter that was open last.
 
 ### Finding the API
 

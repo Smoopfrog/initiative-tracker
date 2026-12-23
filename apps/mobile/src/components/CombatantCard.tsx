@@ -1,14 +1,23 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { getHpStatus, type Combatant, type HpStatus } from "@initiative/shared";
+import { getHpStatus, type HpStatus, type VisibleCombatant } from "@initiative/shared";
 import { ConditionBadge, conditionLabel } from "@/components/ConditionBadge";
 import { colors, radius, spacing } from "@/constants/theme";
 
 interface CombatantCardProps {
-  combatant: Combatant;
+  combatant: VisibleCombatant;
   /** True when it's this combatant's turn. */
   isActive: boolean;
-  onPress: () => void;
+  /** True for the character this player plays. */
+  isMine?: boolean;
+  /** Left out when this user can't change this combatant. */
+  onPress?: () => void;
 }
+
+const statusLabel: Record<HpStatus, string> = {
+  healthy: "Healthy",
+  bloodied: "Bloodied",
+  down: "Down",
+};
 
 const hpColor: Record<HpStatus, string> = {
   healthy: colors.hpHealthy,
@@ -16,19 +25,21 @@ const hpColor: Record<HpStatus, string> = {
   down: colors.hpDown,
 };
 
-export function CombatantCard({ combatant, isActive, onPress }: CombatantCardProps) {
-  const { name, kind, initiative, ac, hp, maxHp, tempHp, conditions } = combatant;
-  const status = getHpStatus(combatant);
-  const hpPercent = Math.round((hp / maxHp) * 100);
+export function CombatantCard({ combatant, isActive, isMine = false, onPress }: CombatantCardProps) {
+  const { name, kind, initiative, conditions } = combatant;
+  // Players don't get a monster's numbers.
+  const numbers = combatant.hidden ? null : combatant;
+  const status = combatant.hidden ? combatant.hpStatus : getHpStatus(combatant);
 
   const description = [
     name,
+    isMine && "your character",
     kind === "pc" ? "player character" : "NPC",
     `initiative ${initiative}`,
-    `AC ${ac}`,
-    `${hp} of ${maxHp} HP`,
-    tempHp > 0 && `${tempHp} temporary HP`,
-    status !== "healthy" && status,
+    numbers && `AC ${numbers.ac}`,
+    numbers && `${numbers.hp} of ${numbers.maxHp} HP`,
+    numbers && numbers.tempHp > 0 && `${numbers.tempHp} temporary HP`,
+    (!numbers || status !== "healthy") && status,
     ...conditions.map(conditionLabel),
     isActive && "current turn",
   ]
@@ -38,9 +49,10 @@ export function CombatantCard({ combatant, isActive, onPress }: CombatantCardPro
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : "summary"}
       accessibilityLabel={description}
-      accessibilityHint="Opens HP and details"
+      accessibilityHint={onPress ? "Opens HP and details" : undefined}
       aria-selected={isActive}
       style={({ pressed }) => [
         styles.card,
@@ -62,24 +74,35 @@ export function CombatantCard({ combatant, isActive, onPress }: CombatantCardPro
           <Text style={[styles.kind, { color: kind === "pc" ? colors.pc : colors.npc }]}>
             {kind.toUpperCase()}
           </Text>
+          {isMine ? <Text style={styles.mine}>YOU</Text> : null}
         </View>
 
-        <View style={styles.hpTrack}>
-          <View
-            style={[styles.hpFill, { width: `${hpPercent}%`, backgroundColor: hpColor[status] }]}
-          />
-        </View>
+        {numbers ? (
+          <View style={styles.hpTrack}>
+            <View
+              style={[
+                styles.hpFill,
+                {
+                  width: `${Math.round((numbers.hp / numbers.maxHp) * 100)}%`,
+                  backgroundColor: hpColor[status],
+                },
+              ]}
+            />
+          </View>
+        ) : null}
 
         <View style={styles.hpRow}>
-          <Text style={styles.hpText}>
-            {hp} / {maxHp} HP
-          </Text>
-          {tempHp > 0 && <Text style={styles.tempHp}>+{tempHp} temp</Text>}
-          {status !== "healthy" && (
-            <Text style={[styles.status, { color: hpColor[status] }]}>
-              {status === "down" ? "Down" : "Bloodied"}
+          {numbers ? (
+            <Text style={styles.hpText}>
+              {numbers.hp} / {numbers.maxHp} HP
             </Text>
-          )}
+          ) : null}
+          {numbers && numbers.tempHp > 0 ? (
+            <Text style={styles.tempHp}>+{numbers.tempHp} temp</Text>
+          ) : null}
+          {!numbers || status !== "healthy" ? (
+            <Text style={[styles.status, { color: hpColor[status] }]}>{statusLabel[status]}</Text>
+          ) : null}
         </View>
 
         {conditions.length > 0 && (
@@ -91,10 +114,12 @@ export function CombatantCard({ combatant, isActive, onPress }: CombatantCardPro
         )}
       </View>
 
-      <View style={styles.ac}>
-        <Text style={styles.acValue}>{ac}</Text>
-        <Text style={styles.caption}>AC</Text>
-      </View>
+      {numbers ? (
+        <View style={styles.ac}>
+          <Text style={styles.acValue}>{numbers.ac}</Text>
+          <Text style={styles.caption}>AC</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -125,6 +150,7 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   name: { flexShrink: 1, fontSize: 17, fontWeight: "600", color: colors.text },
   kind: { fontSize: 11, fontWeight: "700", letterSpacing: 0.5 },
+  mine: { fontSize: 11, fontWeight: "700", letterSpacing: 0.5, color: colors.primary },
 
   hpTrack: {
     height: 8,

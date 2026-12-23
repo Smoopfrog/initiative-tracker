@@ -7,7 +7,7 @@ import { CustomConditions } from "@/components/CustomConditions";
 import { ExhaustionLevel } from "@/components/ExhaustionLevel";
 import { MissingItem } from "@/components/MissingItem";
 import { colors, spacing } from "@/constants/theme";
-import { useEncounter } from "@/state/AppDataProvider";
+import { useEditableCombatant, useEncounter } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
 
 /**
@@ -16,11 +16,11 @@ import { closeModal } from "@/utils/navigation";
  */
 export default function ConditionsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { state, dispatch } = useEncounter();
-  const combatant = state.combatants.find((c) => c.id === id);
+  const { data, dispatch } = useEncounter();
+  const combatant = useEditableCombatant(id);
 
   if (!combatant) {
-    return <MissingItem message="This combatant isn't in the encounter." />;
+    return <MissingItem message="There's no combatant here that you can change." />;
   }
 
   return (
@@ -42,7 +42,7 @@ export default function ConditionsScreen() {
         ListHeaderComponent={
           <CustomConditions
             combatant={combatant}
-            combatants={state.combatants}
+            combatants={data.encounter.combatants}
             dispatch={dispatch}
           />
         }

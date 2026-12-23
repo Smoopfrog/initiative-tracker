@@ -46,9 +46,11 @@ describe("createSyncedStore", () => {
 
     expect(store.getSnapshot().state).toEqual(["a", "b"]);
     expect(server.words).toEqual([]);
+    expect(store.hasPending()).toBe(true);
 
     await settle();
     expect(server.words).toEqual(["a", "b"]);
+    expect(store.hasPending()).toBe(false);
     expect(store.getSnapshot()).toEqual({ state: ["a", "b"], offline: false, problem: null });
   });
 

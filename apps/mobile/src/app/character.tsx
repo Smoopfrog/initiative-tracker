@@ -1,0 +1,67 @@
+import { ScrollView, StyleSheet, Text } from "react-native";
+import { ChoiceRow } from "@/components/ChoiceRow";
+import { ErrorText } from "@/components/ErrorText";
+import { colors, spacing } from "@/constants/theme";
+import { useApiData, useTask } from "@/hooks/useApiData";
+import { useEncounter, useSwitcher } from "@/state/AppDataProvider";
+import { closeModal } from "@/utils/navigation";
+
+interface Playable {
+  characters: { id: string; name: string; player: string | null }[];
+}
+
+/** A player picks who they're playing, from the characters in the DM's party. */
+export default function PickCharacterScreen() {
+  const { encounterId, request } = useSwitcher();
+  const { data: app } = useEncounter();
+  const { data, error } = useApiData<Playable>(`/encounters/${encounterId}/characters`);
+  const task = useTask();
+  const mine = app.role === "player" ? app.characterId : null;
+
+  // The new view of the fight arrives over the live connection.
+  const pick = (characterId: string | null) =>
+    task.run(async () => {
+      await request(`/encounters/${encounterId}/my-character`, {
+        method: "PUT",
+        body: { characterId },
+      });
+      closeModal();
+    });
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <Text style={styles.text}>You can change this character&apos;s HP and conditions.</Text>
+      {data?.characters.map(({ id, name, player }) => (
+        <ChoiceRow
+          key={id}
+          title={name}
+          details={player && id !== mine ? `Played by ${player}` : undefined}
+          selected={id === mine}
+          disabled={task.busy || (player !== null && id !== mine)}
+          onPress={() => pick(id)}
+        />
+      ))}
+      {data?.characters.length === 0 ? (
+        <Text style={styles.text}>
+          No characters to pick yet. Ask your DM to add yours to their Party screen.
+        </Text>
+      ) : null}
+      {mine ? (
+        <ChoiceRow
+          title="Nobody"
+          details="Lets someone else pick your character"
+          selected={false}
+          disabled={task.busy}
+          onPress={() => pick(null)}
+        />
+      ) : null}
+      <ErrorText message={task.error ?? error} />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { padding: spacing.lg, gap: spacing.md },
+  text: { fontSize: 15, color: colors.textMuted },
+});

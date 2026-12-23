@@ -4,11 +4,11 @@ import { emptyCombatantForm } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { CombatantForm, useCombatantForm } from "@/components/CombatantForm";
 import { colors, spacing } from "@/constants/theme";
-import { useEncounter } from "@/state/AppDataProvider";
+import { useDmEncounter } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
 
 export default function NewCombatantScreen() {
-  const { dispatch } = useEncounter();
+  const { dispatch } = useDmEncounter();
   const form = useCombatantForm(emptyCombatantForm());
 
   const save = () => {

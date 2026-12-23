@@ -1,20 +1,17 @@
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import type { Character } from "@initiative/shared";
-import { useAuth } from "@/auth/AuthProvider";
+import { Account } from "@/components/Account";
 import { Button } from "@/components/Button";
-import { ConfirmButton } from "@/components/ConfirmButton";
 import { SyncBanner } from "@/components/SyncBanner";
 import { colors, radius, spacing } from "@/constants/theme";
-import { useRoster, useSyncStatus } from "@/state/AppDataProvider";
+import { useRoster } from "@/state/AppDataProvider";
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 /** The saved party: player characters that can be added to any encounter. */
 export default function PartyScreen() {
   const { state } = useRoster();
-  const { offline } = useSyncStatus();
-  const { session, signOut } = useAuth();
 
   return (
     <View style={styles.screen}>
@@ -30,15 +27,13 @@ export default function PartyScreen() {
           </Text>
         }
         ListFooterComponent={
-          <View style={styles.account}>
-            <Text style={styles.intro}>Signed in as {session?.user.username}</Text>
-            <ConfirmButton
-              label="Sign out"
-              confirmLabel={
-                offline ? "Unsaved changes will be lost. Tap again" : "Tap again to sign out"
-              }
-              onConfirm={signOut}
+          <View style={styles.footer}>
+            <Button
+              label="Join or switch encounter"
+              variant="secondary"
+              onPress={() => router.push("/encounters")}
             />
+            <Account />
           </View>
         }
         ListEmptyComponent={
@@ -82,6 +77,6 @@ const styles = StyleSheet.create({
   name: { fontSize: 18, fontWeight: "600", color: colors.text },
   details: { fontSize: 15, color: colors.textMuted },
   empty: { alignItems: "center", gap: spacing.lg, marginTop: spacing.xl },
-  account: { gap: spacing.sm, marginTop: spacing.xl },
+  footer: { marginTop: spacing.xl },
   emptyText: { color: colors.textMuted, fontSize: 16 },
 });

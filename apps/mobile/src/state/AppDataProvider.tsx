@@ -5,13 +5,14 @@ import {
   useEffect,
   useEffectEvent,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { ActivityIndicator, AppState } from "react-native";
 import { randomUUID } from "expo-crypto";
-import type { EncounterAction, RosterAction } from "@initiative/shared";
+import { isPlayedBy, type Combatant, type EncounterAction, type RosterAction } from "@initiative/shared";
 import { ApiError } from "@/api/errors";
 import { API_URL } from "@/api/apiUrl";
 import { request as send } from "@/api/request";
@@ -21,6 +22,7 @@ import { Button } from "@/components/Button";
 import { CenteredMessage } from "@/components/CenteredMessage";
 import { colors } from "@/constants/theme";
 import { archiveDeviceData, loadDeviceData, type DeviceData } from "@/storage/deviceData";
+import { loadLastEncounter, saveLastEncounter } from "@/storage/lastEncounter";
 import { createLiveConnection, type Socket } from "@/sync/createLiveConnection";
 import { createSyncedStore, type SyncedStore } from "@/sync/createSyncedStore";
 import {
@@ -42,6 +44,16 @@ import {
 type AppStore = SyncedStore<AppData, AppAction>;
 
 const StoreContext = createContext<AppStore | null>(null);
+interface EncounterSwitcher {
+  encounterId: string;
+  request: ApiRequest;
+  /** Opens another encounter. Without an id, the user's own. Throws if it can't. */
+  openEncounter: (id?: string) => Promise<void>;
+  /** Leaves an encounter the user joined. Throws if it can't. */
+  leaveEncounter: (id: string) => Promise<void>;
+}
+
+const SwitcherContext = createContext<EncounterSwitcher | null>(null);
 /** False once live updates have been missing for a while. */
 const LiveContext = createContext(true);
 
@@ -51,6 +63,8 @@ const NOT_LIVE_AFTER_MS = 5_000;
 type Phase =
   | { name: "loading" }
   | { name: "failed"; message: string }
+  /** The encounter was deleted, or the DM removed this user. */
+  | { name: "noAccess" }
   /** An empty account on a device with data from before accounts existed. */
   | { name: "offerImport"; deviceData: DeviceData; data: AppData; error?: string }
   | { name: "ready"; data: AppData };
@@ -58,9 +72,24 @@ type Phase =
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong";
 
-async function loadPhase(request: ApiRequest): Promise<Phase> {
+/** The encounter that was open last, or the user's own if that one is gone. */
+async function loadLastOpened(request: ApiRequest, userId: string): Promise<AppData> {
+  const lastId = await loadLastEncounter(userId).catch(() => null);
+
   try {
-    const data = await loadAppData(request);
+    return await loadAppData(request, lastId ?? undefined);
+  } catch (error) {
+    if (lastId && error instanceof ApiError && error.status === 404) {
+      return loadAppData(request);
+    }
+
+    throw error;
+  }
+}
+
+async function loadPhase(request: ApiRequest, userId: string): Promise<Phase> {
+  try {
+    const data = await loadLastOpened(request, userId);
     const deviceData = isEmpty(data) ? await loadDeviceData() : null;
     return deviceData ? { name: "offerImport", deviceData, data } : { name: "ready", data };
   } catch (error) {
@@ -71,6 +100,7 @@ async function loadPhase(request: ApiRequest): Promise<Phase> {
 /** Loads the signed-in user's party and encounter, then keeps them in step with the API. */
 export function AppDataProvider({ session, children }: { session: Session; children: ReactNode }) {
   const { dropSession, signOut } = useAuth();
+  const userId = session.user.id;
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
 
   const request = useCallback<ApiRequest>(
@@ -91,7 +121,7 @@ export function AppDataProvider({ session, children }: { session: Session; child
   useEffect(() => {
     let cancelled = false;
 
-    loadPhase(request).then((loaded) => {
+    loadPhase(request, userId).then((loaded) => {
       if (!cancelled) {
         setPhase(loaded);
       }
@@ -100,11 +130,21 @@ export function AppDataProvider({ session, children }: { session: Session; child
     return () => {
       cancelled = true;
     };
-  }, [request]);
+  }, [request, userId]);
+
+  const openId = phase.name === "ready" ? phase.data.encounterId : null;
+
+  useEffect(() => {
+    if (openId) {
+      saveLastEncounter(userId, openId).catch((error: unknown) =>
+        console.warn("Couldn't remember which encounter was open.", error)
+      );
+    }
+  }, [userId, openId]);
 
   const reload = async () => {
     setPhase({ name: "loading" });
-    setPhase(await loadPhase(request));
+    setPhase(await loadPhase(request, userId));
   };
 
   switch (phase.name) {
@@ -126,6 +166,16 @@ export function AppDataProvider({ session, children }: { session: Session; child
         </CenteredMessage>
       );
 
+    case "noAccess":
+      return (
+        <CenteredMessage
+          title="You're no longer in that encounter"
+          text="The DM removed you from it or deleted it. To join again, ask for the current code."
+        >
+          <Button label="Continue" onPress={reload} />
+        </CenteredMessage>
+      );
+
     case "offerImport": {
       const { deviceData, data } = phase;
       const importIt = async () => {
@@ -134,7 +184,7 @@ export function AppDataProvider({ session, children }: { session: Session; child
         try {
           await importDeviceData(request, deviceData.characters, deviceData.encounter);
           await archiveDeviceData();
-          setPhase(await loadPhase(request));
+          setPhase(await loadPhase(request, userId));
         } catch (error) {
           setPhase({ name: "offerImport", deviceData, data, error: messageOf(error) });
         }
@@ -159,11 +209,15 @@ export function AppDataProvider({ session, children }: { session: Session; child
     case "ready":
       return (
         <ReadyProvider
+          // Each encounter gets its own store and connection.
+          key={phase.data.encounterId}
           initial={phase.data}
           request={request}
+          userId={userId}
           token={session.token}
           onSignedOut={dropSession}
-          onNoAccess={reload}
+          onNoAccess={() => setPhase({ name: "noAccess" })}
+          onOpened={(data) => setPhase({ name: "ready", data })}
         >
           {children}
         </ReadyProvider>
@@ -176,25 +230,35 @@ const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 interface ReadyProviderProps {
   initial: AppData;
   request: ApiRequest;
+  userId: string;
   token: string;
   onSignedOut: () => void;
   /** The encounter was deleted, or this user was removed from it. */
   onNoAccess: () => void;
+  onOpened: (data: AppData) => void;
   children: ReactNode;
 }
 
 function ReadyProvider({
   initial,
   request,
+  userId,
   token,
   onSignedOut,
   onNoAccess,
+  onOpened,
   children,
 }: ReadyProviderProps) {
   const { encounterId } = initial;
   const [isLive, setIsLive] = useState(true);
   const signedOut = useEffectEvent(onSignedOut);
-  const noAccess = useEffectEvent(onNoAccess);
+  /** Losing access is expected while leaving, so it isn't news then. */
+  const isLeaving = useRef(false);
+  const noAccess = useEffectEvent(() => {
+    if (!isLeaving.current) {
+      onNoAccess();
+    }
+  });
   const [store] = useState(() =>
     createSyncedStore({
       initial,
@@ -256,9 +320,41 @@ function ReadyProvider({
     };
   }, [store, token, encounterId]);
 
+  const openEncounter = async (id?: string) => {
+    // Opening another encounter drops this one's store, and any changes still in it.
+    const checkAllSaved = () => {
+      if (store.hasPending()) {
+        throw new Error("Your last changes are still being saved. Try again in a moment");
+      }
+    };
+
+    checkAllSaved();
+    const data = await loadAppData(request, id);
+    checkAllSaved();
+    onOpened(data);
+  };
+
+  const leaveEncounter = async (id: string) => {
+    isLeaving.current = id === encounterId;
+
+    try {
+      await request(`/encounters/${id}/members/${userId}`, { method: "DELETE" });
+    } catch (error) {
+      isLeaving.current = false;
+      throw error;
+    }
+
+    if (isLeaving.current) {
+      // Nothing here can be saved anymore, so don't wait for it.
+      await loadAppData(request).then(onOpened, onNoAccess);
+    }
+  };
+
   return (
     <StoreContext value={store}>
-      <LiveContext value={isLive}>{children}</LiveContext>
+      <SwitcherContext value={{ encounterId, request, openEncounter, leaveEncounter }}>
+        <LiveContext value={isLive}>{children}</LiveContext>
+      </SwitcherContext>
     </StoreContext>
   );
 }
@@ -273,7 +369,18 @@ function useStore(): AppStore {
   return store;
 }
 
-/** The current encounter. Changes show at once and are sent to the API. */
+/** Opening, joining and leaving encounters. */
+export function useSwitcher(): EncounterSwitcher {
+  const switcher = use(SwitcherContext);
+
+  if (!switcher) {
+    throw new Error("useSwitcher must be used inside <AppDataProvider>");
+  }
+
+  return switcher;
+}
+
+/** The current encounter as this user sees it. Changes show at once and are sent to the API. */
 export function useEncounter() {
   const store = useStore();
   const { state } = useSyncExternalStore(store.subscribe, store.getSnapshot);
@@ -282,7 +389,29 @@ export function useEncounter() {
       store.dispatch(encounterChange(store.getSnapshot().state, action)),
     [store]
   );
-  return { state: state.encounter, dispatch };
+  return { data: state, dispatch };
+}
+
+/** For the DM's screens and buttons, which players never see. */
+export function useDmEncounter() {
+  const { data, dispatch } = useEncounter();
+
+  if (data.role !== "dm") {
+    throw new Error("useDmEncounter is only for the DM");
+  }
+
+  return { state: data.encounter, dispatch };
+}
+
+/** A combatant this user may change: any of them for the DM, their own character for a player. */
+export function useEditableCombatant(id: string): Combatant | undefined {
+  const { data } = useEncounter();
+
+  return data.role === "dm"
+    ? data.encounter.combatants.find((c) => c.id === id)
+    : data.encounter.combatants
+        .filter((c) => isPlayedBy(c, data.characterId))
+        .find((c) => c.id === id);
 }
 
 /** The saved party, kept separately from the encounter. */

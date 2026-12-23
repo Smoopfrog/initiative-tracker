@@ -1,10 +1,10 @@
 import type { Character, EncounterAction, EncounterState, RosterAction } from "@initiative/shared";
 import { ApiError } from "@/api/errors";
 import type { Remote } from "@/sync/createSyncedStore";
-import { appReducer, toAppData, type ApiEncounter, type AppAction, type AppData } from "./appData";
+import { appReducer, toAppData, withEncounter, type ApiEncounter, type AppAction, type AppData } from "./appData";
 
 interface RequestOptions {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: object;
 }
 
@@ -91,11 +91,7 @@ export function createAppRemote(
         }
       );
 
-      return {
-        ...confirmed,
-        encounter: encounter.state,
-        encounterVersion: encounter.version,
-      };
+      return withEncounter(encounter)(confirmed);
     },
   };
 }

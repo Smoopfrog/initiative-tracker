@@ -1,21 +1,40 @@
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import { isPlayedBy, type EncounterState, type PlayerEncounterState } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { ClearButtons } from "@/components/ClearButtons";
 import { CombatantCard } from "@/components/CombatantCard";
 import { EncounterTools } from "@/components/EncounterTools";
+import { PlayerTurnBar } from "@/components/PlayerTurnBar";
 import { SyncBanner } from "@/components/SyncBanner";
 import { TurnControls } from "@/components/TurnControls";
 import { colors, spacing } from "@/constants/theme";
 import { demoEncounterActions } from "@/state/demoEncounter";
-import { useEncounter } from "@/state/AppDataProvider";
+import { useDmEncounter, useEncounter } from "@/state/AppDataProvider";
+
+const openCombatant = (id: string) =>
+  router.push({ pathname: "/combatant/[id]", params: { id } });
 
 export default function EncounterScreen() {
-  const { state, dispatch } = useEncounter();
+  const { data } = useEncounter();
 
   return (
     <View style={styles.screen}>
       <SyncBanner />
+      {data.role === "dm" ? (
+        <DmEncounter state={data.encounter} />
+      ) : (
+        <PlayerEncounter state={data.encounter} characterId={data.characterId} />
+      )}
+    </View>
+  );
+}
+
+function DmEncounter({ state }: { state: EncounterState }) {
+  const { dispatch } = useDmEncounter();
+
+  return (
+    <>
       <FlatList
         data={state.combatants}
         keyExtractor={(combatant) => combatant.id}
@@ -23,17 +42,24 @@ export default function EncounterScreen() {
           <CombatantCard
             combatant={item}
             isActive={item.id === state.activeCombatantId}
-            onPress={() =>
-              router.push({ pathname: "/combatant/[id]", params: { id: item.id } })
-            }
+            onPress={() => openCombatant(item.id)}
           />
         )}
         contentContainerStyle={styles.list}
         ListHeaderComponent={<EncounterTools />}
-        ListFooterComponent={<ClearButtons />}
+        ListFooterComponent={
+          <View style={styles.footer}>
+            <Button
+              label="Share with players"
+              variant="secondary"
+              onPress={() => router.push("/share")}
+            />
+            <ClearButtons />
+          </View>
+        }
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyText}>No combatants yet.</Text>
+            <Text style={styles.text}>No combatants yet.</Text>
             <Button label="Add combatant" onPress={() => router.push("/combatant/new")} />
             <Button
               label="Load demo encounter"
@@ -44,13 +70,59 @@ export default function EncounterScreen() {
         }
       />
       <TurnControls />
-    </View>
+    </>
+  );
+}
+
+interface PlayerEncounterProps {
+  state: PlayerEncounterState;
+  characterId: string | null;
+}
+
+/** What a player gets: the fight to follow, and only their own character to tap. */
+function PlayerEncounter({ state, characterId }: PlayerEncounterProps) {
+  const isInFight = state.combatants.some((c) => isPlayedBy(c, characterId));
+
+  return (
+    <>
+      <FlatList
+        data={state.combatants}
+        keyExtractor={(combatant) => combatant.id}
+        renderItem={({ item }) => {
+          const isMine = isPlayedBy(item, characterId);
+
+          return (
+            <CombatantCard
+              combatant={item}
+              isActive={item.id === state.activeCombatantId}
+              isMine={isMine}
+              onPress={isMine ? () => openCombatant(item.id) : undefined}
+            />
+          );
+        }}
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          characterId === null ? (
+            <Button label="Pick your character" onPress={() => router.push("/character")} />
+          ) : !isInFight && state.combatants.length > 0 ? (
+            <Text style={styles.text}>Your DM hasn&apos;t added your character to this fight yet.</Text>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <Text style={styles.text}>Your DM hasn&apos;t added anyone yet.</Text>
+          </View>
+        }
+      />
+      <PlayerTurnBar state={state} characterId={characterId} />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.lg, gap: spacing.md },
+  footer: { marginTop: spacing.lg },
   empty: { alignItems: "center", gap: spacing.lg, marginTop: spacing.xl },
-  emptyText: { color: colors.textMuted, fontSize: 16 },
+  text: { color: colors.textMuted, fontSize: 16 },
 });

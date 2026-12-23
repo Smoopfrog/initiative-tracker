@@ -1,14 +1,14 @@
 import { StyleSheet, View } from "react-native";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { spacing } from "@/constants/theme";
-import { useEncounter } from "@/state/AppDataProvider";
+import { useDmEncounter } from "@/state/AppDataProvider";
 
 /**
  * Below the combatant list: clear the monsters between fights (the party
  * stays), or clear everyone for a fresh start. Both need two taps.
  */
 export function ClearButtons() {
-  const { state, dispatch } = useEncounter();
+  const { state, dispatch } = useDmEncounter();
   const npcCount = state.combatants.filter((c) => c.kind === "npc").length;
 
   if (state.combatants.length === 0) {

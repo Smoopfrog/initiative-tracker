@@ -127,6 +127,9 @@ export function createSyncedStore<State, Action>({
   return {
     getSnapshot: () => snapshot,
 
+    /** Whether some changes haven't been answered by the server yet. */
+    hasPending: () => pending.length > 0,
+
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {
