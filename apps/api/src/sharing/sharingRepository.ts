@@ -3,6 +3,8 @@ import type { Queryable } from "../db";
 export interface Member {
   id: string;
   username: string;
+  /** Who they play, once they've picked. */
+  characterId: string | null;
   joinedAt: Date;
 }
 
@@ -28,7 +30,7 @@ export async function findSharing(
   }
 
   const members = await db.query<Member>(
-    `SELECT u.id, u.username, m.joined_at AS "joinedAt"
+    `SELECT u.id, u.username, m.character_id AS "characterId", m.joined_at AS "joinedAt"
      FROM encounter_members m
      JOIN users u ON u.id = m.user_id
      WHERE m.encounter_id = $1
@@ -98,6 +100,53 @@ export async function removeMember(
   const { rowCount } = await db.query(
     "DELETE FROM encounter_members WHERE encounter_id = $1 AND user_id = $2",
     [encounterId, userId]
+  );
+  return rowCount === 1;
+}
+
+export interface PlayableCharacter {
+  id: string;
+  name: string;
+  /** Who plays it already, if anyone. */
+  player: string | null;
+}
+
+/** The DM's characters, for players to pick from. Sorted by name. */
+export async function listPlayableCharacters(
+  db: Queryable,
+  encounterId: string
+): Promise<PlayableCharacter[]> {
+  const { rows } = await db.query<PlayableCharacter>(
+    `SELECT c.id, c.name, u.username AS player
+     FROM encounters e
+     JOIN characters c ON c.owner_id = e.owner_id
+     LEFT JOIN encounter_members m ON m.encounter_id = e.id AND m.character_id = c.id
+     LEFT JOIN users u ON u.id = m.user_id
+     WHERE e.id = $1
+     ORDER BY lower(c.name), c.id`,
+    [encounterId]
+  );
+  return rows;
+}
+
+/**
+ * Sets who a player plays, or null for nobody. Returns false if the character
+ * isn't one of the DM's. Throws a unique violation if someone else plays it.
+ */
+export async function setPlayedCharacter(
+  db: Queryable,
+  encounterId: string,
+  userId: string,
+  characterId: string | null
+): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE encounter_members m SET character_id = $3
+     WHERE m.encounter_id = $1 AND m.user_id = $2
+       AND ($3::uuid IS NULL OR EXISTS (
+         SELECT 1 FROM encounters e JOIN characters c ON c.owner_id = e.owner_id
+         WHERE e.id = $1 AND c.id = $3
+       ))`,
+    [encounterId, userId, characterId]
   );
   return rowCount === 1;
 }

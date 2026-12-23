@@ -51,7 +51,13 @@ afterAll(async () => {
 
 describe("encounters", () => {
   it("starts empty, and refuses the same id twice", async () => {
-    expect(await load()).toEqual({ id, name: "Ambush", version: 1, state: initialEncounterState });
+    expect(await load()).toEqual({
+      id,
+      name: "Ambush",
+      version: 1,
+      role: "dm",
+      state: initialEncounterState,
+    });
 
     const again = await user.inject({ method: "POST", url: "/encounters", body: { id, name: "B" } });
     expect(again.statusCode).toBe(409);

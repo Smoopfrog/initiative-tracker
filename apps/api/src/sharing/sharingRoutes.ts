@@ -3,16 +3,23 @@ import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
 import { withTransaction, type Pool } from "../db";
 import { HttpError, notFound } from "../errors";
+import { findAccess } from "../encounters/access";
 import { idParams } from "../schemas";
 import { createJoinCode, joinCodeSchema } from "./joinCode";
 import {
   addMember,
   findByJoinCode,
   findSharing,
+  listPlayableCharacters,
   removeMember,
   setJoinCode,
+  setPlayedCharacter,
 } from "./sharingRepository";
 
+/** Postgres's code for breaking a unique constraint. */
+const UNIQUE_VIOLATION = "23505";
+
+const playBody = z.object({ characterId: z.uuid().nullable() });
 const joinBody = z.object({ code: joinCodeSchema });
 const memberParams = idParams.extend({ userId: z.uuid() });
 
@@ -59,6 +66,49 @@ export function sharingRoutes(app: App, pool: Pool) {
       return { id, name, dm };
     });
   });
+
+  /** The characters a player can pick from, and who has been picked. */
+  app.get("/encounters/:id/characters", { schema: { params: idParams } }, async (request) => {
+    if (!(await findAccess(pool, getUser(request).id, request.params.id))) {
+      throw notFound("Encounter");
+    }
+
+    return { characters: await listPlayableCharacters(pool, request.params.id) };
+  });
+
+  /** A player picks who they play, or null to let someone else have them. */
+  app.put(
+    "/encounters/:id/my-character",
+    { schema: { params: idParams, body: playBody } },
+    async (request, reply) => {
+      const user = getUser(request);
+      const { id } = request.params;
+      const access = await findAccess(pool, user.id, id);
+
+      if (!access) {
+        throw notFound("Encounter");
+      }
+
+      if (access.role === "dm") {
+        throw new HttpError(409, "The DM already controls every character");
+      }
+
+      try {
+        if (!(await setPlayedCharacter(pool, id, user.id, request.body.characterId))) {
+          throw notFound("Character");
+        }
+      } catch (error) {
+        // The database decides, so two players picking at once can't both win.
+        if ((error as { code?: string }).code === UNIQUE_VIOLATION) {
+          throw new HttpError(409, "Someone else is already playing that character");
+        }
+
+        throw error;
+      }
+
+      return reply.code(204).send();
+    }
+  );
 
   /** The DM removes someone, or a player leaves. */
   app.delete(

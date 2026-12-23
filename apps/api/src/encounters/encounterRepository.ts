@@ -7,6 +7,7 @@ import {
   type EncounterState,
 } from "@initiative/shared";
 import type { Queryable } from "../db";
+import { findAccess, type Access } from "./access";
 
 export interface Encounter {
   id: string;
@@ -14,6 +15,12 @@ export interface Encounter {
   /** Goes up by one with every change. */
   version: number;
   state: EncounterState;
+}
+
+/** An encounter, and what the user who asked for it may do. */
+export interface OpenedEncounter {
+  encounter: Encounter;
+  access: Access;
 }
 
 export interface EncounterSummary {
@@ -38,6 +45,30 @@ export async function listEncounters(
      GROUP BY e.id
      ORDER BY e.updated_at DESC, e.id`,
     [ownerId]
+  );
+  return rows;
+}
+
+export interface JoinedEncounter {
+  id: string;
+  name: string;
+  /** The DM's username. */
+  dm: string;
+}
+
+/** Encounters this user plays in. Most recently changed first. */
+export async function listJoinedEncounters(
+  db: Queryable,
+  userId: string
+): Promise<JoinedEncounter[]> {
+  const { rows } = await db.query<JoinedEncounter>(
+    `SELECT e.id, e.name, u.username AS dm
+     FROM encounter_members m
+     JOIN encounters e ON e.id = m.encounter_id
+     JOIN users u ON u.id = e.owner_id
+     WHERE m.user_id = $1
+     ORDER BY e.updated_at DESC, e.id`,
+    [userId]
   );
   return rows;
 }
@@ -81,16 +112,16 @@ type CombatantRow = Omit<Combatant, "characterId" | "conditions"> & {
 };
 
 /**
- * Loads one of this owner's encounters. Must run in a transaction: the lock on the encounter's
- * row lasts until it ends. "UPDATE" makes other changes wait their turn;
+ * Loads an encounter for its DM or one of its players; null for anyone else.
+ * Must run in a transaction: the lock on the encounter's row lasts until it ends. "UPDATE" makes other changes wait their turn;
  * "SHARE" only makes sure nothing changes halfway through reading.
  */
 export async function loadEncounter(
   db: Queryable,
-  ownerId: string,
+  userId: string,
   id: string,
   lock: "SHARE" | "UPDATE"
-): Promise<Encounter | null> {
+): Promise<OpenedEncounter | null> {
   const encounters = await db.query<{
     name: string;
     round: number;
@@ -98,12 +129,15 @@ export async function loadEncounter(
     version: number;
   }>(
     `SELECT name, round, active_combatant_id AS "activeCombatantId", version
-     FROM encounters WHERE id = $1 AND owner_id = $2 FOR ${lock}`,
-    [id, ownerId]
+     FROM encounters WHERE id = $1 FOR ${lock}`,
+    [id]
   );
   const row = encounters.rows[0];
+  // Checked after the lock, which removing a player waits for too. So once they're
+  // removed, none of their changes can still get in.
+  const access = row && (await findAccess(db, userId, id));
 
-  if (!row) {
+  if (!access) {
     return null;
   }
 
@@ -128,13 +162,16 @@ export async function loadEncounter(
   );
 
   return {
-    id,
-    name: row.name,
-    version: row.version,
-    state: {
-      combatants: sortByTurnOrder(combatants.rows.map(toCombatant)),
-      round: row.round,
-      activeCombatantId: row.activeCombatantId,
+    access,
+    encounter: {
+      id,
+      name: row.name,
+      version: row.version,
+      state: {
+        combatants: sortByTurnOrder(combatants.rows.map(toCombatant)),
+        round: row.round,
+        activeCombatantId: row.activeCombatantId,
+      },
     },
   };
 }

@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { encounterReducer, initialEncounterState, type EncounterAction } from "@initiative/shared";
+import {
+  canPlayerDo,
+  encounterReducer,
+  initialEncounterState,
+  toPlayerView,
+  type EncounterAction,
+  type EncounterState,
+  type PlayerEncounterState,
+} from "@initiative/shared";
 import { z } from "zod";
 import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
@@ -7,11 +15,13 @@ import { ownsCharacter } from "../characters/characterRepository";
 import { withTransaction, type Pool } from "../db";
 import { HttpError, notFound } from "../errors";
 import { idParams, nameSchema } from "../schemas";
+import type { Access } from "./access";
 import { actionSchema } from "./actionSchema";
 import {
   deleteEncounter,
   insertEncounter,
   listEncounters,
+  listJoinedEncounters,
   loadEncounter,
   recordAction,
   saveEncounterChanges,
@@ -48,10 +58,29 @@ function linkedCharacterId(action: EncounterAction): string | undefined {
   }
 }
 
+export type EncounterResponse = Omit<Encounter, "state"> &
+  (
+    | { role: "dm"; state: EncounterState }
+    | { role: "player"; characterId: string | null; state: PlayerEncounterState }
+  );
+
+/** The only way an encounter leaves the API, so a player never gets a monster's numbers. */
+function toResponse(encounter: Encounter, access: Access): EncounterResponse {
+  return access.role === "dm"
+    ? { ...encounter, ...access }
+    : { ...encounter, ...access, state: toPlayerView(encounter.state, access.characterId) };
+}
+
 export function encounterRoutes(app: App, pool: Pool) {
-  app.get("/encounters", async (request) => ({
-    encounters: await listEncounters(pool, getUser(request).id),
-  }));
+  /** `encounters` are the user's own, `joined` the ones they play in. */
+  app.get("/encounters", async (request) => {
+    const { id } = getUser(request);
+    const [encounters, joined] = await Promise.all([
+      listEncounters(pool, id),
+      listJoinedEncounters(pool, id),
+    ]);
+    return { encounters, joined };
+  });
 
   app.post("/encounters", { schema: { body: createBody } }, async (request, reply) => {
     const { id = randomUUID(), name } = request.body;
@@ -61,41 +90,50 @@ export function encounterRoutes(app: App, pool: Pool) {
     }
 
     const encounter: Encounter = { id, name, version: 1, state: initialEncounterState };
-    return reply.code(201).send(encounter);
+    return reply.code(201).send(toResponse(encounter, { role: "dm" }));
   });
 
   app.get("/encounters/:id", { schema: { params: idParams } }, async (request) => {
-    const encounter = await withTransaction(pool, (client) =>
+    const opened = await withTransaction(pool, (client) =>
       loadEncounter(client, getUser(request).id, request.params.id, "SHARE")
     );
 
-    if (!encounter) {
+    if (!opened) {
       throw notFound("Encounter");
     }
 
-    return encounter;
+    return toResponse(opened.encounter, opened.access);
   });
 
   /** Every change goes through here, using the same reducer as the app. */
   app.post(
     "/encounters/:id/actions",
     { schema: { params: idParams, body: actionBody } },
-    async (request): Promise<Encounter> => {
+    async (request): Promise<EncounterResponse> => {
       const { actionId, action, expectedVersion } = request.body;
-      const ownerId = getUser(request).id;
+      const userId = getUser(request).id;
 
       return withTransaction(pool, async (client) => {
-        const encounter = await loadEncounter(client, ownerId, request.params.id, "UPDATE");
+        const opened = await loadEncounter(client, userId, request.params.id, "UPDATE");
 
-        if (!encounter) {
+        if (!opened) {
           throw notFound("Encounter");
+        }
+
+        const { encounter, access } = opened;
+
+        if (
+          access.role === "player" &&
+          !canPlayerDo(encounter.state, action, access.characterId)
+        ) {
+          throw new HttpError(403, "You can only change your own character's HP and conditions");
         }
 
         // A retry of a change that did get through. Checked before the version,
         // which has moved on since. If the action is refused below, this is
         // rolled back with everything else, so it isn't remembered as made.
         if (!(await recordAction(client, encounter.id, actionId))) {
-          return encounter;
+          return toResponse(encounter, access);
         }
 
         if (expectedVersion !== undefined && expectedVersion !== encounter.version) {
@@ -104,7 +142,8 @@ export function encounterRoutes(app: App, pool: Pool) {
 
         const characterId = linkedCharacterId(action);
 
-        if (characterId && !(await ownsCharacter(client, ownerId, characterId))) {
+        // Only the DM gets this far with a character, so it must be one of theirs.
+        if (characterId && !(await ownsCharacter(client, userId, characterId))) {
           throw new HttpError(409, "That character is no longer in your party");
         }
 
@@ -112,11 +151,11 @@ export function encounterRoutes(app: App, pool: Pool) {
 
         // The reducer returns the same object when an action doesn't apply.
         if (state === encounter.state) {
-          return encounter;
+          return toResponse(encounter, access);
         }
 
         const version = await saveEncounterChanges(client, encounter.id, encounter.state, state);
-        return { ...encounter, version, state };
+        return toResponse({ ...encounter, version, state }, access);
       });
     }
   );

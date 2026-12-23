@@ -1,0 +1,201 @@
+import { randomUUID } from "node:crypto";
+import type { EncounterAction } from "@initiative/shared";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { buildApp } from "../app";
+import { createTestPool, emptyTables } from "../test/testDatabase";
+import { signUpTestUser, type TestUser } from "../test/testUser";
+
+const pool = createTestPool();
+const app = buildApp({ pool });
+const id = randomUUID();
+const pipId = randomUUID();
+const lyraId = randomUUID();
+let dm: TestUser;
+let player: TestUser;
+let friend: TestUser;
+let stranger: TestUser;
+
+const act = (user: TestUser, action: EncounterAction) =>
+  user.inject({
+    method: "POST",
+    url: `/encounters/${id}/actions`,
+    body: { actionId: randomUUID(), action },
+  });
+const open = async (user: TestUser) => (await user.inject(`/encounters/${id}`)).json();
+const pick = (user: TestUser, characterId: string | null) =>
+  user.inject({ method: "PUT", url: `/encounters/${id}/my-character`, body: { characterId } });
+const characters = async (user: TestUser) =>
+  (await user.inject(`/encounters/${id}/characters`)).json().characters;
+const damage = (target: string): EncounterAction => ({
+  type: "applyDamage",
+  id: target,
+  amount: 5,
+});
+
+beforeEach(async () => {
+  await emptyTables(pool);
+  dm = await signUpTestUser(app, "dungeon-master");
+  player = await signUpTestUser(app, "player");
+  friend = await signUpTestUser(app, "friend");
+  stranger = await signUpTestUser(app, "stranger");
+  await dm.inject({ method: "POST", url: "/encounters", body: { id, name: "Ambush" } });
+
+  for (const [characterId, name] of [
+    [pipId, "Pip"],
+    [lyraId, "Lyra"],
+  ]) {
+    await dm.inject({
+      method: "POST",
+      url: "/characters",
+      body: { id: characterId, name, ac: 15, maxHp: 27 },
+    });
+    await act(dm, {
+      type: "addCombatant",
+      combatant: { id: name.toLowerCase(), characterId, name, kind: "pc", initiative: 10, maxHp: 27 },
+    });
+  }
+
+  await act(dm, { type: "addCombatant", combatant: { id: "ogre", name: "Ogre", ac: 11, maxHp: 59 } });
+  const code = await dm.inject({ method: "POST", url: `/encounters/${id}/join-code` });
+
+  for (const user of [player, friend]) {
+    await user.inject({ method: "POST", url: "/join", body: { code: code.json().joinCode } });
+  }
+});
+
+afterAll(async () => {
+  await app.close();
+  await pool.end();
+});
+
+describe("a player's view", () => {
+  it("lists the encounters they joined apart from their own", async () => {
+    expect((await player.inject("/encounters")).json()).toEqual({
+      encounters: [],
+      joined: [{ id, name: "Ambush", dm: "dungeon-master" }],
+    });
+    expect((await dm.inject("/encounters")).json()).toMatchObject({
+      encounters: [{ id }],
+      joined: [],
+    });
+  });
+
+  it("never includes a monster's numbers, when opening it or after a change", async () => {
+    await pick(player, pipId);
+    const opened = await player.inject(`/encounters/${id}`);
+    const changed = await act(player, damage("pip"));
+
+    for (const response of [opened, changed]) {
+      expect(response.json()).toMatchObject({ role: "player", characterId: pipId });
+      const ogre = response.json().state.combatants.find((c: { id: string }) => c.id === "ogre");
+      expect(Object.keys(ogre).toSorted()).toEqual(
+        ["conditions", "hidden", "hpStatus", "id", "initiative", "kind", "name"]
+      );
+    }
+
+    expect((await open(dm)).state.combatants).toContainEqual(
+      expect.objectContaining({ id: "ogre", ac: 11, hp: 59 })
+    );
+  });
+});
+
+describe("picking a character", () => {
+  it("shows who plays whom, to players and to the DM", async () => {
+    expect((await pick(player, pipId)).statusCode).toBe(204);
+
+    const expected = [
+      { id: lyraId, name: "Lyra", player: null },
+      { id: pipId, name: "Pip", player: "player" },
+    ];
+    expect(await characters(friend)).toEqual(expected);
+    expect(await characters(dm)).toEqual(expected);
+    expect((await dm.inject(`/encounters/${id}/sharing`)).json().members).toMatchObject([
+      { username: "player", characterId: pipId },
+      { username: "friend", characterId: null },
+    ]);
+  });
+
+  it("gives a character to one player, even when two pick it at once", async () => {
+    const responses = await Promise.all([pick(player, pipId), pick(friend, pipId)]);
+    expect(responses.map((r) => r.statusCode).toSorted()).toEqual([204, 409]);
+  });
+
+  it("can be changed or given up, which frees the character", async () => {
+    await pick(player, pipId);
+    await pick(player, lyraId);
+    expect((await pick(friend, pipId)).statusCode).toBe(204);
+    await pick(player, null);
+    expect((await pick(friend, lyraId)).statusCode).toBe(204);
+  });
+
+  it("refuses characters from someone else's party", async () => {
+    const theirs = randomUUID();
+    await player.inject({
+      method: "POST",
+      url: "/characters",
+      body: { id: theirs, name: "Mine", ac: 30, maxHp: 999 },
+    });
+
+    expect((await pick(player, theirs)).statusCode).toBe(404);
+    expect((await pick(player, randomUUID())).statusCode).toBe(404);
+  });
+
+  it("is only for players", async () => {
+    expect((await pick(dm, pipId)).statusCode).toBe(409);
+    expect((await pick(stranger, pipId)).statusCode).toBe(404);
+    expect((await stranger.inject(`/encounters/${id}/characters`)).statusCode).toBe(404);
+  });
+
+  it("is cleared when the DM deletes the character", async () => {
+    await pick(player, pipId);
+    await dm.inject({ method: "DELETE", url: `/characters/${pipId}` });
+
+    expect((await open(player)).characterId).toBeNull();
+    expect((await act(player, damage("pip"))).statusCode).toBe(403);
+  });
+});
+
+describe("what a player can change", () => {
+  it("is their own character's HP and conditions, which the DM sees", async () => {
+    await pick(player, pipId);
+
+    expect((await act(player, damage("pip"))).statusCode).toBe(200);
+    expect(
+      (await act(player, { type: "addCondition", id: "pip", condition: { name: "Prone" } })).statusCode
+    ).toBe(200);
+    expect((await open(dm)).state.combatants).toContainEqual(
+      expect.objectContaining({ id: "pip", hp: 22, conditions: [{ name: "Prone" }] })
+    );
+  });
+
+  it.each<[string, EncounterAction]>([
+    ["another player's character", damage("lyra")],
+    ["a monster", damage("ogre")],
+    ["whose turn it is", { type: "nextTurn" }],
+    ["starting combat", { type: "startCombat" }],
+    ["their own max HP", { type: "updateCombatant", id: "pip", changes: { maxHp: 999 } }],
+    ["who is in the fight", { type: "clearEncounter" }],
+  ])("isn't %s", async (_, action) => {
+    await pick(player, pipId);
+    const before = await open(dm);
+
+    expect((await act(player, action)).statusCode).toBe(403);
+    expect(await open(dm)).toEqual(before);
+  });
+
+  it("is nothing before they pick a character, or after they're removed", async () => {
+    expect((await act(player, damage("pip"))).statusCode).toBe(403);
+
+    await pick(player, pipId);
+    const { user } = (await player.inject("/auth/me")).json();
+    await dm.inject({ method: "DELETE", url: `/encounters/${id}/members/${user.id}` });
+
+    expect((await act(player, damage("pip"))).statusCode).toBe(404);
+    expect((await player.inject(`/encounters/${id}`)).statusCode).toBe(404);
+  });
+
+  it("doesn't include deleting the encounter", async () => {
+    const response = await player.inject({ method: "DELETE", url: `/encounters/${id}` });
+    expect(response.statusCode).toBe(404);
+  });
+});

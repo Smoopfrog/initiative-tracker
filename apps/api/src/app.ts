@@ -38,7 +38,7 @@ export function buildApp({ pool, corsOrigins = [], logger = false }: AppOptions)
 
   app.register(cors, {
     origin: corsOrigins,
-    methods: ["GET", "POST", "PATCH", "DELETE"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   });
 
   // Every error has the same shape: { error: { message, issues? } }.

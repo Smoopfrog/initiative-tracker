@@ -41,14 +41,16 @@ Settings are environment variables, all optional:
 | `POST /characters` | Add a character |
 | `PATCH /characters/:id` | Change some of a character's fields |
 | `DELETE /characters/:id` | Remove a character (fights already going keep their copy) |
-| `GET /encounters` | All encounters, most recently changed first |
+| `GET /encounters` | Your own `encounters`, and the ones you `joined` as a player |
 | `POST /encounters` | Start an empty encounter |
-| `GET /encounters/:id` | One encounter with its combatants |
+| `GET /encounters/:id` | One encounter with its combatants, and your `role` in it. Players don't get monsters' numbers |
 | `POST /encounters/:id/actions` | Change an encounter: `{ "actionId": "<new uuid>", "action": { "type": "nextTurn" }, "expectedVersion": 4 }` |
 | `DELETE /encounters/:id` | Delete an encounter |
 | `POST /encounters/:id/join-code` | For the DM: make a join code, or replace it so the old one stops working |
 | `GET /encounters/:id/sharing` | For the DM: the code and who has joined |
 | `POST /join` | Join an encounter: `{ "code": "ABCD-EFGH" }` |
+| `GET /encounters/:id/characters` | The DM's characters and who plays each one |
+| `PUT /encounters/:id/my-character` | A player picks who they play: `{ "characterId": "…" }`, or `null` for nobody |
 | `DELETE /encounters/:id/members/:userId` | The DM removes a player, or a player leaves |
 | `POST /import` | Move a party and fight saved on a device into the account |
 
@@ -85,13 +87,15 @@ To change the tables, add a new numbered file to [migrations](migrations) and ru
 - **Random session tokens, not JWTs.** Each request looks the token up, which costs one quick query but means signing out really cancels it. A JWT stays valid until it expires.
 - **Passwords use scrypt, tokens use SHA-256.** Passwords are guessable, so their hash has to be slow. Tokens are long and random, so a fast hash is enough.
 - **Someone else's data answers 404, not 403**, so the API doesn't confirm that an id exists.
+- **Monster stats never reach a player's phone.** Hiding them only on screen would leave them in the response for anyone who looks. Every encounter leaves the API through one function, `toResponse`, which cuts it down for players.
+- **The server checks permissions, whatever the app shows.** `canPlayerDo` in `packages/shared` decides, so the app can use the same rule to hide buttons. A player gets a 403 rather than a 404 here, because they already know the encounter exists.
+- **Access is checked after locking the encounter**, so once a player is removed, none of their changes can still get in.
 - **Removing a player also resets the join code**, because they still know the old one. Joining locks the encounter while it checks the code, so nobody can slip back in while they are being removed.
 - **Join codes are random, not chosen**, and there are about 850 billion of them, so guessing one is hopeless. They skip letters that look alike, such as O and 0.
 - **Plain SQL, no ORM.** There are few queries, and locking and constraints are easier to see in SQL.
 
 ## Not handled yet
 
-- **Players can join, but not open the encounter yet.** That comes with roles, so monster stats are never sent to players.
 - **HTTPS.** Passwords cross your Wi-Fi unencrypted. Put the API behind HTTPS before using it over the internet.
 - **Limiting sign-in attempts**, password resets, and closing sign-up to strangers on your network.
 - Sharing an encounter between accounts, with DM and player roles.
