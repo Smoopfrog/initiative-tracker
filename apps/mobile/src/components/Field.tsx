@@ -4,10 +4,19 @@ import { colors, radius, spacing } from "@/constants/theme";
 interface FieldProps extends Omit<TextInputProps, "style"> {
   label: string;
   error?: string;
+  /** For a box that empties itself when submitted, so leaving it doesn't bring the text back. */
+  clearsOnSubmit?: boolean;
 }
 
 /** A labeled text input with an error message underneath. */
-export function Field({ label, error, ...inputProps }: FieldProps) {
+export function Field({
+  label,
+  error,
+  clearsOnSubmit = false,
+  value,
+  onChangeText,
+  ...inputProps
+}: FieldProps) {
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -15,6 +24,15 @@ export function Field({ label, error, ...inputProps }: FieldProps) {
         accessibilityLabel={label}
         accessibilityHint={error}
         placeholderTextColor={colors.textMuted}
+        value={value}
+        onChangeText={onChangeText}
+        // On iOS, fast typing can leave the state behind what's on screen, so
+        // take the text once more when leaving the box.
+        onEndEditing={({ nativeEvent: { text } }) => {
+          if (!clearsOnSubmit && text !== value) {
+            onChangeText?.(text);
+          }
+        }}
         {...inputProps}
         style={[styles.input, error ? styles.inputError : null]}
       />

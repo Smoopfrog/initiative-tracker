@@ -112,6 +112,7 @@ export function CustomConditions({ combatant, combatants, dispatch }: CustomCond
           onChangeText={setNote}
           maxLength={MAX_CUSTOM_NOTE_LENGTH}
           returnKeyType="done"
+          clearsOnSubmit
           // The state can be a keystroke behind here, which would cut the note short.
           onSubmitEditing={(event) => submit(event.nativeEvent.text)}
         />
