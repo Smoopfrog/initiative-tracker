@@ -66,7 +66,7 @@ function Screens() {
               <Button
                 label="Add"
                 variant="text"
-                accessibilityLabel="Add combatant"
+                accessibilityLabel="Add to encounter"
                 onPress={() => router.push("/combatant/new")}
               />
             ) : (
@@ -114,15 +114,7 @@ function Screens() {
           name="combatant/new"
           options={{
             presentation: "modal",
-            title: "Add combatant",
-            headerLeft: () => <CloseModalButton label="Cancel" />,
-          }}
-        />
-        <Stack.Screen
-          name="add-npcs"
-          options={{
-            presentation: "modal",
-            title: "Add NPCs",
+            title: "Add to encounter",
             headerLeft: () => <CloseModalButton label="Cancel" />,
           }}
         />

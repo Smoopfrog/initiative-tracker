@@ -79,7 +79,7 @@ If the device has data saved from before accounts existed, an empty account is o
 
 ### The library
 
-The DM's library holds the party and any NPCs, saved between fights. **Add party** puts in every player character who isn't there yet. **Add NPCs** adds as many copies of each saved NPC as you pick; each one rolls its own initiative and gets a number if it shares a name. Fights keep a copy of the stats, so editing the library never changes one that's going.
+The DM's library holds the party and any NPCs, saved between fights. **Add party** puts in every player character who isn't there yet. **Add** opens with the saved NPCs, to pick how many copies of each (or make a new combatant); each one rolls its own initiative and gets a number if it shares a name. Fights keep a copy of the stats, so editing the library never changes one that's going.
 
 ### Playing together
 

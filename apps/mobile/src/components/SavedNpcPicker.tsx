@@ -1,39 +1,28 @@
-import { useState } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
-import { randomUUID } from "expo-crypto";
 import { router } from "expo-router";
-import { combatantsFromNpc, type Character } from "@initiative/shared";
+import type { Character } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { colors, radius, spacing } from "@/constants/theme";
-import { useDmEncounter, useRoster } from "@/state/AppDataProvider";
 import { characterStats } from "@/utils/characterStats";
-import { closeModal } from "@/utils/navigation";
 
 const MAX_OF_ONE_KIND = 20;
 
-/** Picks how many of each saved NPC to add to the encounter. */
-export default function AddNpcsScreen() {
-  const { state, dispatch } = useDmEncounter();
-  const { state: roster } = useRoster();
-  const [counts, setCounts] = useState<Record<string, number>>({});
+/** How many of each saved NPC to add, by id. Missing means none. */
+export type NpcCounts = Readonly<Record<string, number>>;
 
-  const npcs = roster.characters.filter((c) => c.kind === "npc");
+interface SavedNpcPickerProps {
+  npcs: readonly Character[];
+  counts: NpcCounts;
+  onChange: (counts: NpcCounts) => void;
+  onAdd: () => void;
+}
+
+/** Picks how many of each saved NPC to add to the encounter. */
+export function SavedNpcPicker({ npcs, counts, onChange, onAdd }: SavedNpcPickerProps) {
   const total = npcs.reduce((sum, npc) => sum + (counts[npc.id] ?? 0), 0);
 
-  const add = () => {
-    for (const npc of npcs) {
-      const ids = Array.from({ length: counts[npc.id] ?? 0 }, () => randomUUID());
-
-      for (const combatant of combatantsFromNpc(npc, ids, state.combatants)) {
-        dispatch({ type: "addCombatant", combatant });
-      }
-    }
-
-    closeModal();
-  };
-
   return (
-    <View style={styles.screen}>
+    <View style={styles.picker}>
       <FlatList
         contentContainerStyle={styles.list}
         data={npcs}
@@ -43,7 +32,7 @@ export default function AddNpcsScreen() {
           <NpcRow
             npc={item}
             count={counts[item.id] ?? 0}
-            onChange={(count) => setCounts((current) => ({ ...current, [item.id]: count }))}
+            onChange={(count) => onChange({ ...counts, [item.id]: count })}
           />
         )}
         ListHeaderComponent={
@@ -64,7 +53,7 @@ export default function AddNpcsScreen() {
           <Button
             label={total > 0 ? `Add ${total} to encounter` : "Add to encounter"}
             disabled={total === 0}
-            onPress={add}
+            onPress={onAdd}
           />
         </View>
       ) : null}
@@ -109,7 +98,7 @@ function NpcRow({ npc, count, onChange }: NpcRowProps) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  picker: { flex: 1 },
   list: { padding: spacing.lg, gap: spacing.md },
   row: {
     flexDirection: "row",

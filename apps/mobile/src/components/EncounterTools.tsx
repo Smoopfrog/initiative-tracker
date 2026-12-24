@@ -1,6 +1,5 @@
 import { StyleSheet, View } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { router } from "expo-router";
 import {
   combatantFromCharacter,
   partyNotInEncounter,
@@ -10,17 +9,16 @@ import { Button } from "@/components/Button";
 import { spacing } from "@/constants/theme";
 import { useDmEncounter, useRoster } from "@/state/AppDataProvider";
 
-/** Buttons above the combatant list: add from the library, and roll for the NPCs. */
+/** Buttons above the combatant list: add the saved party, and roll for the NPCs. */
 export function EncounterTools() {
   const { state, dispatch } = useDmEncounter();
   const { state: roster } = useRoster();
 
   const missing = partyNotInEncounter(roster.characters, state.combatants);
-  const hasSavedNpcs = roster.characters.some((c) => c.kind === "npc");
   // Rolling everyone mid-fight would reshuffle the order, so this is only offered before combat.
   const canRollNpcs = state.round === 0 && state.combatants.some((c) => c.kind === "npc");
 
-  if (missing.length === 0 && !hasSavedNpcs && !canRollNpcs) {
+  if (missing.length === 0 && !canRollNpcs) {
     return null;
   }
 
@@ -42,16 +40,6 @@ export function EncounterTools() {
               })
             )
           }
-        />
-      ) : null}
-
-      {hasSavedNpcs ? (
-        <Button
-          label="Add NPCs"
-          variant="secondary"
-          accessibilityLabel="Add saved NPCs to the encounter"
-          style={styles.button}
-          onPress={() => router.push("/add-npcs")}
         />
       ) : null}
 
