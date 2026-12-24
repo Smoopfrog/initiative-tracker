@@ -40,7 +40,7 @@ async function openLatestEncounter(request: ApiRequest): Promise<ApiEncounter> {
     : request<ApiEncounter>("/encounters", { method: "POST", body: { name: "Encounter" } });
 }
 
-/** Loads the party and an encounter: the one asked for, or the best one to start with. */
+/** Loads the library and an encounter: the one asked for, or the best one to start with. */
 export async function loadAppData(request: ApiRequest, encounterId?: string): Promise<AppData> {
   const [characters, encounter] = await Promise.all([
     loadCharacters(request),

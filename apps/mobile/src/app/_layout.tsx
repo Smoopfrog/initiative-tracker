@@ -53,7 +53,7 @@ function Screens() {
           title: "Encounter",
           headerLeft: () =>
             isDm ? (
-              <Button label="Party" variant="text" onPress={() => router.push("/party")} />
+              <Button label="Library" variant="text" onPress={() => router.push("/library")} />
             ) : (
               <Button
                 label="Encounters"
@@ -119,29 +119,24 @@ function Screens() {
           }}
         />
         <Stack.Screen
-          name="party/index"
-          options={{
-            title: "Party",
-            headerRight: () => (
-              <Button
-                label="Add"
-                variant="text"
-                accessibilityLabel="Add character"
-                onPress={() => router.push("/party/new")}
-              />
-            ),
-          }}
-        />
-        <Stack.Screen
-          name="party/new"
+          name="add-npcs"
           options={{
             presentation: "modal",
-            title: "Add character",
+            title: "Add NPCs",
+            headerLeft: () => <CloseModalButton label="Cancel" />,
+          }}
+        />
+        <Stack.Screen name="library/index" options={{ title: "Library" }} />
+        <Stack.Screen
+          name="library/new"
+          options={{
+            presentation: "modal",
+            title: "Add to library",
             headerLeft: () => <CloseModalButton label="Cancel" />,
           }}
         />
         <Stack.Screen
-          name="party/[id]"
+          name="library/[id]"
           options={{ presentation: "modal", headerLeft: () => <CloseModalButton label="Close" /> }}
         />
       </Stack.Protected>

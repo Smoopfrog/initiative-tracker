@@ -1,30 +1,60 @@
+import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
-import type { Character } from "@initiative/shared";
+import { router, Stack } from "expo-router";
+import type { Character, CombatantKind } from "@initiative/shared";
 import { Account } from "@/components/Account";
 import { Button } from "@/components/Button";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { SyncBanner } from "@/components/SyncBanner";
+import { characterKindOptions } from "@/constants/characterKinds";
 import { colors, radius, spacing } from "@/constants/theme";
 import { useRoster } from "@/state/AppDataProvider";
+import { characterStats, spokenCharacterStats } from "@/utils/characterStats";
 
-const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+const text = {
+  pc: {
+    intro: "Your players' characters. Add them to a fight from the Encounter screen.",
+    empty: "No characters yet.",
+    add: "Add character",
+  },
+  npc: {
+    intro: "Monsters and other NPCs. Save each one once, then add as many as you need to a fight.",
+    empty: "No NPCs yet.",
+    add: "Add NPC",
+  },
+} as const satisfies Record<CombatantKind, object>;
 
-/** The saved party: player characters that can be added to any encounter. */
-export default function PartyScreen() {
+/** Everyone the DM has saved: the party and NPCs, ready to add to any encounter. */
+export default function LibraryScreen() {
   const { state } = useRoster();
+  const [kind, setKind] = useState<CombatantKind>("pc");
+  const addNew = () => router.push({ pathname: "/library/new", params: { kind } });
 
   return (
     <View style={styles.screen}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Button label="Add" variant="text" accessibilityLabel={text[kind].add} onPress={addNew} />
+          ),
+        }}
+      />
       <SyncBanner />
       <FlatList
         contentContainerStyle={styles.list}
-        data={state.characters}
+        data={state.characters.filter((c) => c.kind === kind)}
         keyExtractor={(character) => character.id}
         renderItem={({ item }) => <CharacterRow character={item} />}
         ListHeaderComponent={
-          <Text style={styles.intro}>
-            Your party, saved between fights. Add them to an encounter from the Encounter screen.
-          </Text>
+          <View style={styles.header}>
+            <SegmentedControl
+              label="Show"
+              options={characterKindOptions}
+              value={kind}
+              onChange={setKind}
+            />
+            <Text style={styles.intro}>{text[kind].intro}</Text>
+          </View>
         }
         ListFooterComponent={
           <View style={styles.footer}>
@@ -38,8 +68,8 @@ export default function PartyScreen() {
         }
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyText}>No characters yet.</Text>
-            <Button label="Add character" onPress={() => router.push("/party/new")} />
+            <Text style={styles.emptyText}>{text[kind].empty}</Text>
+            <Button label={text[kind].add} onPress={addNew} />
           </View>
         }
       />
@@ -48,17 +78,15 @@ export default function PartyScreen() {
 }
 
 function CharacterRow({ character }: { character: Character }) {
-  const details = `AC ${character.ac} · ${character.maxHp} HP · ${signed(character.initiativeBonus)} init`;
-
   return (
     <Pressable
-      onPress={() => router.push({ pathname: "/party/[id]", params: { id: character.id } })}
+      onPress={() => router.push({ pathname: "/library/[id]", params: { id: character.id } })}
       accessibilityRole="button"
-      accessibilityLabel={`${character.name}, AC ${character.ac}, ${character.maxHp} HP, initiative bonus ${character.initiativeBonus}`}
+      accessibilityLabel={spokenCharacterStats(character)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <Text style={styles.name}>{character.name}</Text>
-      <Text style={styles.details}>{details}</Text>
+      <Text style={styles.details}>{characterStats(character)}</Text>
     </Pressable>
   );
 }
@@ -66,6 +94,7 @@ function CharacterRow({ character }: { character: Character }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.lg, gap: spacing.md },
+  header: { gap: spacing.md },
   intro: { fontSize: 15, color: colors.textMuted },
   row: {
     gap: spacing.xs,

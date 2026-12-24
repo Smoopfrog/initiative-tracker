@@ -57,7 +57,7 @@ npm run typecheck
 
 ## Accounts and saving
 
-The Expo app needs the API running. Each person signs in with a username and password, and sees their own party and encounters, plus any encounter they've joined.
+The Expo app needs the API running. Each person signs in with a username and password, and sees their own library and encounters, plus any encounter they've joined.
 
 Changes show on screen at once and are then sent to the API one at a time, in order:
 
@@ -71,17 +71,21 @@ Changes from other devices arrive over a WebSocket:
 - **A lost connection** is retried after 1 second, then less often, up to every 15. A banner appears if it takes more than 5 seconds. Hearing nothing for a minute counts as lost, because a dead connection doesn't always say so.
 - **In the background** the connection is closed, and reopened on return.
 
-The logic is in [createSyncedStore.ts](apps/mobile/src/sync/createSyncedStore.ts), which knows nothing about React or HTTP, [createLiveConnection.ts](apps/mobile/src/sync/createLiveConnection.ts), which keeps the WebSocket open, and [appRemote.ts](apps/mobile/src/state/appRemote.ts), which turns actions into API calls. The party and the encounter share one queue, so a new character always reaches the server before a combatant linked to them.
+The logic is in [createSyncedStore.ts](apps/mobile/src/sync/createSyncedStore.ts), which knows nothing about React or HTTP, [createLiveConnection.ts](apps/mobile/src/sync/createLiveConnection.ts), which keeps the WebSocket open, and [appRemote.ts](apps/mobile/src/state/appRemote.ts), which turns actions into API calls. The library and the encounter share one queue, so a new character always reaches the server before a combatant linked to them.
 
 The sign-in token is kept in the iOS Keychain or Android Keystore. On web it's in localStorage, because browsers have nothing safer that scripts can use.
 
 If the device has data saved from before accounts existed, an empty account is offered it after signing in.
 
+### The library
+
+The DM's library holds the party and any NPCs, saved between fights. **Add party** puts in every player character who isn't there yet. **Add NPCs** adds as many copies of each saved NPC as you pick; each one rolls its own initiative and gets a number if it shares a name. Fights keep a copy of the stats, so editing the library never changes one that's going.
+
 ### Playing together
 
-1. **The DM** saves the players' characters under Party, adds them to the encounter, then taps **Share with players** for a join code.
-2. **Each player** creates an account, taps **Party**, then **Join or switch encounter**, and enters the code.
-3. They pick their character. Only characters saved in the DM's party can be picked.
+1. **The DM** saves the players' characters under **Library**, adds them to the encounter, then taps **Share with players** for a join code.
+2. **Each player** creates an account, taps **Library**, then **Join or switch encounter**, and enters the code.
+3. They pick their character. Only characters saved in the DM's library can be picked, never the NPCs.
 
 Players follow the turn order and change their own character's HP and conditions. Monsters show only as healthy, bloodied or down. The API enforces this and never sends the numbers; the app only hides buttons that wouldn't work. The app reopens the encounter that was open last. On a new device, someone who only plays gets the one they joined.
 

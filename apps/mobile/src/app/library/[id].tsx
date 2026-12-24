@@ -15,7 +15,7 @@ export default function EditCharacterScreen() {
   const character = state.characters.find((c) => c.id === id);
 
   if (!character) {
-    return <MissingItem message="This character isn't in the party." />;
+    return <MissingItem message="This character isn't in your library." />;
   }
 
   // Keyed by id so the form starts fresh for each character.
@@ -51,12 +51,12 @@ function EditCharacter({ character }: { character: Character }) {
       <Button label="Save changes" onPress={save} />
 
       <Text style={styles.note}>
-        Changes apply the next time the party is added. Anyone already in the encounter keeps their
-        current stats.
+        Changes apply the next time {character.name} is added to a fight. Anyone already in one keeps
+        their current stats.
       </Text>
 
       <ConfirmButton
-        label="Remove from party"
+        label="Remove from library"
         confirmLabel={`Tap again to remove ${character.name}`}
         onConfirm={() => {
           closeModal();

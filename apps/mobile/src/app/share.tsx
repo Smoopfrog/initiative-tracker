@@ -57,7 +57,7 @@ export default function ShareScreen() {
                   {data.joinCode.replace(/(.{4})/, "$1 ")}
                 </Text>
                 <Text style={styles.text}>
-                  Players create an account, tap Party, then “Join or switch encounter”, and enter this.
+                  Players create an account, tap Library, then “Join or switch encounter”, and enter this.
                 </Text>
                 <ConfirmButton
                   label="Get a new code"

@@ -1,13 +1,19 @@
+import { useState } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { emptyCharacterForm } from "@initiative/shared";
+import { useLocalSearchParams } from "expo-router";
+import { emptyCharacterForm, type CombatantKind } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { characterKindOptions } from "@/constants/characterKinds";
 import { colors, spacing } from "@/constants/theme";
 import { useRoster } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
 
 export default function NewCharacterScreen() {
+  const params = useLocalSearchParams<{ kind?: string }>();
+  const [kind, setKind] = useState<CombatantKind>(params.kind === "npc" ? "npc" : "pc");
   const { dispatch } = useRoster();
   const form = useCharacterForm(emptyCharacterForm());
 
@@ -18,7 +24,7 @@ export default function NewCharacterScreen() {
       return;
     }
 
-    dispatch({ type: "addCharacter", character: { id: randomUUID(), kind: "pc", ...values } });
+    dispatch({ type: "addCharacter", character: { id: randomUUID(), kind, ...values } });
     closeModal();
   };
 
@@ -30,8 +36,14 @@ export default function NewCharacterScreen() {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
+      <SegmentedControl
+        label="Save under"
+        options={characterKindOptions}
+        value={kind}
+        onChange={setKind}
+      />
       <CharacterForm form={form} autoFocusName />
-      <Button label="Save to party" onPress={save} />
+      <Button label="Save to library" onPress={save} />
     </ScrollView>
   );
 }

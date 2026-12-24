@@ -10,7 +10,7 @@ interface Playable {
   characters: { id: string; name: string; player: string | null }[];
 }
 
-/** A player picks who they're playing, from the characters in the DM's party. */
+/** A player picks who they're playing, from the characters in the DM's library. */
 export default function PickCharacterScreen() {
   const { encounterId, request } = useSwitcher();
   const { data: app } = useEncounter();
@@ -43,7 +43,7 @@ export default function PickCharacterScreen() {
       ))}
       {data?.characters.length === 0 ? (
         <Text style={styles.text}>
-          No characters to pick yet. Ask your DM to add yours to their Party screen.
+          No characters to pick yet. Ask your DM to add yours to their Library.
         </Text>
       ) : null}
       {mine ? (

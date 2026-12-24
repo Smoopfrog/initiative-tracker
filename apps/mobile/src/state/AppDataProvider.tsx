@@ -97,7 +97,7 @@ async function loadPhase(request: ApiRequest, userId: string): Promise<Phase> {
   }
 }
 
-/** Loads the signed-in user's party and encounter, then keeps them in step with the API. */
+/** Loads the signed-in user's library and encounter, then keeps them in step with the API. */
 export function AppDataProvider({ session, children }: { session: Session; children: ReactNode }) {
   const { dropSession, signOut } = useAuth();
   const userId = session.user.id;
@@ -301,7 +301,7 @@ function ReadyProvider({
     live.start();
 
     // Phones cut connections of apps in the background, so close it properly
-    // and open a new one on return. The party isn't live, so refresh that too.
+    // and open a new one on return. The library isn't live, so refresh that too.
     const subscription = AppState.addEventListener("change", (status) => {
       if (status === "background") {
         live.stop();
@@ -414,7 +414,7 @@ export function useEditableCombatant(id: string): Combatant | undefined {
         .find((c) => c.id === id);
 }
 
-/** The saved party, kept separately from the encounter. */
+/** The DM's library, kept separately from the encounter. */
 export function useRoster() {
   const store = useStore();
   const { state } = useSyncExternalStore(store.subscribe, store.getSnapshot);

@@ -18,7 +18,7 @@ type EncounterForRole =
   | { role: "player"; characterId: string | null; encounter: PlayerEncounterState };
 
 /**
- * Everything the app shows. The party and the encounter share one state so
+ * Everything the app shows. The library and the encounter share one state so
  * they share one queue of changes: a new character always reaches the server
  * before a combatant that's linked to them.
  */
