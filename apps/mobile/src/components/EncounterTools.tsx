@@ -1,8 +1,8 @@
 import { StyleSheet, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import {
-  charactersNotInEncounter,
   combatantFromCharacter,
+  partyNotInEncounter,
   rollNpcInitiatives,
 } from "@initiative/shared";
 import { Button } from "@/components/Button";
@@ -14,7 +14,7 @@ export function EncounterTools() {
   const { state, dispatch } = useDmEncounter();
   const { state: roster } = useRoster();
 
-  const missing = charactersNotInEncounter(roster.characters, state.combatants);
+  const missing = partyNotInEncounter(roster.characters, state.combatants);
   // Rolling everyone mid-fight would reshuffle the order, so this is only offered before combat.
   const canRollNpcs = state.round === 0 && state.combatants.some((c) => c.kind === "npc");
 

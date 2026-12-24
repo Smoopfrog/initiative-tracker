@@ -28,7 +28,12 @@ describe("characters", () => {
     await create({ ...pip, name: "Lyra" });
 
     expect(created.statusCode).toBe(201);
-    expect(created.json()).toEqual({ ...pip, name: "pip", id: expect.any(String) });
+    expect(created.json()).toEqual({
+      ...pip,
+      kind: "pc",
+      name: "pip",
+      id: expect.any(String),
+    });
 
     const { characters } = (await user.inject("/characters")).json();
     expect(characters.map((c: { name: string }) => c.name)).toEqual(["Lyra", "pip", "Thorin"]);
@@ -60,7 +65,19 @@ describe("characters", () => {
       body: { ac: 16, initiativeBonus: 0 },
     });
 
-    expect(response.json()).toEqual({ ...pip, id, ac: 16, initiativeBonus: 0 });
+    expect(response.json()).toEqual({ ...pip, id, kind: "pc", ac: 16, initiativeBonus: 0 });
+  });
+
+  it("saves NPCs too, and never changes which kind a character is", async () => {
+    const { id } = (await create({ ...pip, name: "Goblin", kind: "npc" })).json();
+    const response = await user.inject({
+      method: "PATCH",
+      url: `/characters/${id}`,
+      body: { kind: "pc", ac: 13 },
+    });
+
+    expect(response.json()).toMatchObject({ kind: "npc", ac: 13 });
+    expect((await create({ ...pip, kind: "dragon" })).statusCode).toBe(400);
   });
 
   it("rejects an empty change", async () => {

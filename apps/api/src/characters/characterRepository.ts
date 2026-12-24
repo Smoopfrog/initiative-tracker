@@ -1,7 +1,7 @@
 import type { Character, CharacterDetails } from "@initiative/shared";
 import type { Queryable } from "../db";
 
-const COLUMNS = `id, name, ac, max_hp AS "maxHp", initiative_bonus AS "initiativeBonus"`;
+const COLUMNS = `id, kind, name, ac, max_hp AS "maxHp", initiative_bonus AS "initiativeBonus"`;
 
 /** Sorted like the app's roster: by name ignoring capitals, comparing character codes. */
 export async function listCharacters(db: Queryable, ownerId: string): Promise<Character[]> {
@@ -20,12 +20,13 @@ export async function insertCharacter(
   character: Character
 ): Promise<Character | null> {
   const { rows } = await db.query<Character>(
-    `INSERT INTO characters (id, name, ac, max_hp, initiative_bonus, owner_id)
-     VALUES ($1, $2, $3, $4, $5, $6)
+    `INSERT INTO characters (id, kind, name, ac, max_hp, initiative_bonus, owner_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
      ON CONFLICT (id) DO NOTHING
      RETURNING ${COLUMNS}`,
     [
       character.id,
+      character.kind,
       character.name,
       character.ac,
       character.maxHp,

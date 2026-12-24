@@ -111,7 +111,7 @@ export interface PlayableCharacter {
   player: string | null;
 }
 
-/** The DM's characters, for players to pick from. Sorted by name. */
+/** The DM's player characters, for players to pick from. Sorted by name. */
 export async function listPlayableCharacters(
   db: Queryable,
   encounterId: string
@@ -119,7 +119,7 @@ export async function listPlayableCharacters(
   const { rows } = await db.query<PlayableCharacter>(
     `SELECT c.id, c.name, u.username AS player
      FROM encounters e
-     JOIN characters c ON c.owner_id = e.owner_id
+     JOIN characters c ON c.owner_id = e.owner_id AND c.kind = 'pc'
      LEFT JOIN encounter_members m ON m.encounter_id = e.id AND m.character_id = c.id
      LEFT JOIN users u ON u.id = m.user_id
      WHERE e.id = $1
@@ -131,7 +131,7 @@ export async function listPlayableCharacters(
 
 /**
  * Sets who a player plays, or null for nobody. Returns false if the character
- * isn't one of the DM's. Throws a unique violation if someone else plays it.
+ * isn't one of the DM's player characters. Throws a unique violation if someone else plays it.
  */
 export async function setPlayedCharacter(
   db: Queryable,
@@ -144,7 +144,7 @@ export async function setPlayedCharacter(
      WHERE m.encounter_id = $1 AND m.user_id = $2
        AND ($3::uuid IS NULL OR EXISTS (
          SELECT 1 FROM encounters e JOIN characters c ON c.owner_id = e.owner_id
-         WHERE e.id = $1 AND c.id = $3
+         WHERE e.id = $1 AND c.id = $3 AND c.kind = 'pc'
        ))`,
     [encounterId, userId, characterId]
   );

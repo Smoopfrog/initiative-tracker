@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
 import { insertCharacter } from "../characters/characterRepository";
-import { characterDetails } from "../characters/characterRoutes";
+import { characterDetails, characterKind } from "../characters/characterRoutes";
 import { withTransaction, type Pool } from "../db";
 import { combatantDetails, combatantId, condition } from "../encounters/actionSchema";
 import { insertEncounter, saveEncounterChanges } from "../encounters/encounterRepository";
@@ -17,7 +17,7 @@ import { HttpError } from "../errors";
 import { nameSchema } from "../schemas";
 
 const importBody = z.object({
-  characters: z.array(characterDetails.extend({ id: z.uuid() })).max(100),
+  characters: z.array(characterDetails.extend({ id: z.uuid(), kind: characterKind })).max(100),
   encounter: z.object({
     name: nameSchema,
     state: z.object({

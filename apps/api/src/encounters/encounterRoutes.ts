@@ -46,7 +46,7 @@ const actionBody = z.object({
     .optional(),
 });
 
-/** The party member an action links a combatant to, if it does. */
+/** The saved character an action links a combatant to, if it does. */
 function linkedCharacterId(action: EncounterAction): string | undefined {
   switch (action.type) {
     case "addCombatant":
@@ -135,7 +135,7 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
 
         // Only the DM gets this far with a character, so it must be one of theirs.
         if (characterId && !(await ownsCharacter(client, userId, characterId))) {
-          throw new HttpError(409, "That character is no longer in your party");
+          throw new HttpError(409, "That character is no longer in your library");
         }
 
         const state = encounterReducer(encounter.state, action);

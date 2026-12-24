@@ -37,8 +37,8 @@ Settings are environment variables, all optional:
 | `POST /auth/sign-in` | Returns a token |
 | `GET /auth/me` | Who the token belongs to |
 | `POST /auth/sign-out` | Cancel the token |
-| `GET /characters` | The party roster, sorted by name |
-| `POST /characters` | Add a character |
+| `GET /characters` | The DM's library, player characters and NPCs, sorted by name |
+| `POST /characters` | Add a character (`kind` is `pc` or `npc`, and can't change later) |
 | `PATCH /characters/:id` | Change some of a character's fields |
 | `DELETE /characters/:id` | Remove a character (fights already going keep their copy) |
 | `GET /encounters` | Your own `encounters`, and the ones you `joined` as a player |
@@ -50,7 +50,7 @@ Settings are environment variables, all optional:
 | `POST /encounters/:id/join-code` | For the DM: make a join code, or replace it so the old one stops working |
 | `GET /encounters/:id/sharing` | For the DM: the code and who has joined |
 | `POST /join` | Join an encounter: `{ "code": "ABCD-EFGH" }` |
-| `GET /encounters/:id/characters` | The DM's characters and who plays each one |
+| `GET /encounters/:id/characters` | The DM's player characters and who plays each one |
 | `PUT /encounters/:id/my-character` | A player picks who they play: `{ "characterId": "…" }`, or `null` for nobody |
 | `DELETE /encounters/:id/members/:userId` | The DM removes a player, or a player leaves |
 | `POST /import` | Move a party and fight saved on a device into the account |

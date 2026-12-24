@@ -15,10 +15,10 @@ npm run test:watch -w @initiative/shared
 | `combatant.ts` | The `Combatant` type, defaults, keeping numbers valid, conditions |
 | `hp.ts` | Damage, healing, temp HP, healthy / bloodied / down |
 | `turnOrder.ts` | Sorting by initiative with tie-breakers |
-| `character.ts` | Saved player characters (the party roster) and adding them to an encounter |
+| `character.ts` | The DM's library: saved player characters and NPCs, and adding them to an encounter |
 | `dice.ts` | Dice rolls and initiative rolls (1d20 + bonus) |
 | `savedEncounter.ts` | Saving and loading an encounter: a versioned format, checked on load |
-| `savedRoster.ts` | The same for the party roster |
+| `savedRoster.ts` | The same for the library |
 | `validation.ts` | Small checks for untrusted data, shared by both save formats |
 | `encounter.ts` | `encounterReducer`: every change to an encounter goes through it |
 | `playerView.ts` | What a player may see and change in a shared encounter |
@@ -58,7 +58,9 @@ dispatch({ type: "nextTurn" });
 
 **Rolling initiative**: 1d20 + the initiative bonus. `rollNpcInitiatives` rolls for every NPC, and the `setInitiatives` action applies all the results with one re-sort.
 
-**Party roster**: saved player characters (name, AC, max HP, initiative bonus), kept sorted by name. Adding the party makes a full-HP combatant for each character not already in the encounter, linked back by `characterId`. Initiative starts at 0, since players roll their own.
+**Library**: saved player characters (the party) and NPCs, with a name, AC, max HP and initiative bonus, kept sorted by name. Whether one is a PC or NPC is fixed once it's saved. Adding the party makes a full-HP combatant for each character not already in the encounter, linked back by `characterId`. Initiative starts at 0, since players roll their own.
+
+A saved NPC is a template that can be added many times. Each copy gets its own initiative roll and a name that can be told apart ("Goblin 1", "Goblin 2"), carrying on from the highest number already in the fight.
 
 **Custom conditions** (Blessed, Hunter's Mark, Concentrating): a name of up to 30 characters and an optional note of up to 60. Names are matched without caring about capitals, so "bless" and "Bless" are the same condition, and adding one again updates its note. A custom condition named after a standard one ("prone") is stored as the standard one. `customConditionSuggestions` lists the custom conditions already used in the encounter, for quick reuse.
 

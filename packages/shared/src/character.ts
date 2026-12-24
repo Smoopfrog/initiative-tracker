@@ -1,17 +1,24 @@
-import type { Combatant, NewCombatant } from "./combatant";
+import type { Combatant, CombatantKind, NewCombatant } from "./combatant";
 import { parseCombatantForm } from "./combatantForm";
+import { rollInitiative, type RandomSource } from "./dice";
 import { toInt } from "./numbers";
 
-/** A saved player character, used to add the party to each new encounter. */
+/** A creature in the DM's library, ready to add to any encounter. */
 export interface Character {
   id: string;
+  /**
+   * Player characters are the party. An NPC is a template: one saved Goblin can
+   * be added many times. Fixed once saved, since players may be playing a PC.
+   */
+  kind: CombatantKind;
   name: string;
   ac: number;
   maxHp: number;
   initiativeBonus: number;
 }
 
-export type CharacterDetails = Omit<Character, "id">;
+/** Everything that can be edited after saving. */
+export type CharacterDetails = Omit<Character, "id" | "kind">;
 
 export interface RosterState {
   /** Always sorted by name. */
@@ -39,6 +46,7 @@ const sortByName = (characters: Character[]) =>
 export function normalizeCharacter(character: Character): Character {
   return {
     id: character.id,
+    kind: character.kind,
     name: character.name.trim(),
     ac: Math.max(0, toInt(character.ac, DEFAULT_AC)),
     maxHp: Math.max(1, toInt(character.maxHp, DEFAULT_MAX_HP)),
@@ -69,7 +77,7 @@ export function rosterReducer(state: RosterState, action: RosterAction): RosterS
       const validChanges = Object.fromEntries(
         Object.entries(action.changes).filter(
           ([key, value]) =>
-            key !== "id" && (typeof value !== "number" || Number.isFinite(value))
+            key !== "id" && key !== "kind" && (typeof value !== "number" || Number.isFinite(value))
         )
       );
       const updated = normalizeCharacter({ ...current, ...validChanges });
@@ -95,7 +103,7 @@ export function rosterReducer(state: RosterState, action: RosterAction): RosterS
 }
 
 /**
- * A combatant for this character at full HP, linked back by characterId.
+ * A combatant for this player character at full HP, linked back by characterId.
  * Initiative starts at 0, since players roll their own.
  */
 export function combatantFromCharacter(character: Character, id: string): NewCombatant {
@@ -112,13 +120,60 @@ export function combatantFromCharacter(character: Character, id: string): NewCom
   };
 }
 
-/** Characters who aren't in the encounter yet, so adding the party never adds anyone twice. */
-export function charactersNotInEncounter(
+/** Player characters who aren't in the encounter yet, so adding the party never adds anyone twice. */
+export function partyNotInEncounter(
   characters: readonly Character[],
   combatants: readonly Combatant[]
 ): Character[] {
   const present = new Set(combatants.map((c) => c.characterId));
-  return characters.filter((character) => !present.has(character.id));
+  return characters.filter((character) => character.kind === "pc" && !present.has(character.id));
+}
+
+/**
+ * One combatant per id for a saved NPC, each at full HP with its own initiative
+ * roll. They aren't linked back: once added, each goblin is on its own.
+ */
+export function combatantsFromNpc(
+  npc: Character,
+  ids: readonly string[],
+  combatants: readonly Pick<Combatant, "name">[],
+  random: RandomSource = Math.random
+): NewCombatant[] {
+  const names = numberedNames(npc.name, ids.length, combatants.map((c) => c.name));
+
+  return ids.map((id, index) => ({
+    id,
+    name: names[index],
+    kind: "npc",
+    initiative: rollInitiative(npc.initiativeBonus, random).total,
+    initiativeBonus: npc.initiativeBonus,
+    ac: npc.ac,
+    maxHp: npc.maxHp,
+    hp: npc.maxHp,
+  }));
+}
+
+/**
+ * Names that can be told apart: "Goblin 1", "Goblin 2"… A single one with no
+ * namesake is just "Goblin". Numbers carry on after the highest already used,
+ * and an unnumbered "Goblin" counts as the first.
+ */
+function numberedNames(name: string, count: number, taken: readonly string[]): string[] {
+  const base = name.toLowerCase();
+  const highest = taken.reduce((max, other) => {
+    const text = other.toLowerCase();
+
+    if (text === base) {
+      return Math.max(max, 1);
+    }
+
+    const suffix = text.startsWith(`${base} `) ? text.slice(base.length + 1) : "";
+    return /^\d{1,6}$/.test(suffix) ? Math.max(max, Number(suffix)) : max;
+  }, 0);
+
+  return count === 1 && highest === 0
+    ? [name]
+    : Array.from({ length: count }, (_, index) => `${name} ${highest + index + 1}`);
 }
 
 /** What the character form holds. Numbers stay as text until it's saved. */

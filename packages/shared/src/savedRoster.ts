@@ -75,6 +75,8 @@ function parseCharacter(raw: unknown): Character | null {
 
   return {
     id: raw.id,
+    // Only player characters could be saved at first, without a kind.
+    kind: raw.kind === "npc" ? "npc" : "pc",
     name: raw.name,
     // NaN falls back to the defaults in normalizeCharacter.
     ac: isFiniteNumber(raw.ac) ? raw.ac : NaN,

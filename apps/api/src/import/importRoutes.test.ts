@@ -7,7 +7,7 @@ import { signUpTestUser, type TestUser } from "../test/testUser";
 
 const pool = createTestPool();
 const app = buildApp({ pool });
-const pip = { id: randomUUID(), name: "Pip", ac: 15, maxHp: 27, initiativeBonus: 4 };
+const pip = { id: randomUUID(), kind: "pc", name: "Pip", ac: 15, maxHp: 27, initiativeBonus: 4 };
 let user: TestUser;
 
 const actions: EncounterAction[] = [

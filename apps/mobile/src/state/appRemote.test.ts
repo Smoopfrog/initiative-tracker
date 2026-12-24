@@ -1,4 +1,4 @@
-import { initialEncounterState } from "@initiative/shared";
+import { initialEncounterState, type Character } from "@initiative/shared";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/errors";
 import { encounterChange, toAppData, withEncounter } from "./appData";
@@ -10,7 +10,7 @@ const data = toAppData([], {
   role: "dm",
   state: initialEncounterState,
 });
-const pip = { id: "p", name: "Pip", ac: 15, maxHp: 27, initiativeBonus: 4 };
+const pip: Character = { id: "p", kind: "pc", name: "Pip", ac: 15, maxHp: 27, initiativeBonus: 4 };
 const answer = { id: "e1", version: 5, role: "dm", state: initialEncounterState } as const;
 
 const setUp = (work: () => Promise<unknown>) => {

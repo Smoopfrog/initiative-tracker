@@ -11,8 +11,8 @@ describe("saving and loading the roster", () => {
   it("gets back exactly what was saved", () => {
     const state = (
       [
-        { type: "addCharacter", character: { id: "pip", name: "Pip", ac: 15, maxHp: 27, initiativeBonus: 4 } },
-        { type: "addCharacter", character: { id: "lyra", name: "Lyra", ac: 12, maxHp: 22, initiativeBonus: -1 } },
+        { type: "addCharacter", character: { id: "pip", kind: "pc", name: "Pip", ac: 15, maxHp: 27, initiativeBonus: 4 } },
+        { type: "addCharacter", character: { id: "ogre", kind: "npc", name: "Ogre", ac: 12, maxHp: 22, initiativeBonus: -1 } },
       ] satisfies RosterAction[]
     ).reduce(rosterReducer, initialRosterState);
 
@@ -43,7 +43,7 @@ describe("saving and loading the roster", () => {
     );
 
     expect(result.state.characters).toEqual([
-      { id: "pip", name: "Pip", ac: 10, maxHp: 1, initiativeBonus: 0 },
+      { id: "pip", kind: "pc", name: "Pip", ac: 10, maxHp: 1, initiativeBonus: 0 },
     ]);
     expect(result.skippedCharacters).toBe(3);
   });

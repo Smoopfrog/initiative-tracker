@@ -67,12 +67,13 @@ export {
 } from "./savedEncounter";
 export {
   characterToForm,
-  charactersNotInEncounter,
   combatantFromCharacter,
+  combatantsFromNpc,
   emptyCharacterForm,
   initialRosterState,
   normalizeCharacter,
   parseCharacterForm,
+  partyNotInEncounter,
   rosterReducer,
   type Character,
   type CharacterDetails,

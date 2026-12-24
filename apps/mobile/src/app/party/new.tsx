@@ -18,7 +18,7 @@ export default function NewCharacterScreen() {
       return;
     }
 
-    dispatch({ type: "addCharacter", character: { id: randomUUID(), ...values } });
+    dispatch({ type: "addCharacter", character: { id: randomUUID(), kind: "pc", ...values } });
     closeModal();
   };
 

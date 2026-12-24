@@ -13,6 +13,9 @@ import {
   updateCharacter,
 } from "./characterRepository";
 
+/** Fixed once saved, so it isn't one of the details that can be changed. */
+export const characterKind = z.enum(["pc", "npc"]).default("pc");
+
 export const characterDetails = z.object({
   name: nameSchema,
   ac: statSchema,
@@ -23,6 +26,7 @@ export const characterDetails = z.object({
 const createBody = characterDetails.extend({
   /** The app makes ids itself so it can work offline. Left out, the server makes one. */
   id: z.uuid().optional(),
+  kind: characterKind,
   initiativeBonus: signedSchema.default(0),
 });
 

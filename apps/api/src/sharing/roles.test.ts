@@ -146,6 +146,18 @@ describe("picking a character", () => {
     expect((await stranger.inject(`/encounters/${id}/characters`)).statusCode).toBe(404);
   });
 
+  it("never offers or allows the DM's saved NPCs", async () => {
+    const goblinId = randomUUID();
+    await dm.inject({
+      method: "POST",
+      url: "/characters",
+      body: { id: goblinId, kind: "npc", name: "Secret villain", ac: 15, maxHp: 7 },
+    });
+
+    expect(JSON.stringify(await characters(player))).not.toContain("Secret villain");
+    expect((await pick(player, goblinId)).statusCode).toBe(404);
+  });
+
   it("is cleared when the DM deletes the character", async () => {
     await pick(player, pipId);
     await dm.inject({ method: "DELETE", url: `/characters/${pipId}` });

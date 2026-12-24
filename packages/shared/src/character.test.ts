@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  charactersNotInEncounter,
   combatantFromCharacter,
+  combatantsFromNpc,
   initialRosterState,
   parseCharacterForm,
+  partyNotInEncounter,
   rosterReducer,
   type Character,
   type RosterAction,
@@ -12,8 +13,9 @@ import { createCombatant } from "./combatant";
 
 const run = (actions: RosterAction[]) => actions.reduce(rosterReducer, initialRosterState);
 
-const pip: Character = { id: "pip", name: "Pip", ac: 15, maxHp: 27, initiativeBonus: 4 };
-const thorin: Character = { id: "thorin", name: "Thorin", ac: 18, maxHp: 44, initiativeBonus: 0 };
+const pip: Character = { id: "pip", kind: "pc", name: "Pip", ac: 15, maxHp: 27, initiativeBonus: 4 };
+const thorin: Character = { id: "thorin", kind: "pc", name: "Thorin", ac: 18, maxHp: 44, initiativeBonus: 0 };
+const goblin: Character = { id: "goblin", kind: "npc", name: "Goblin", ac: 15, maxHp: 7, initiativeBonus: 2 };
 
 describe("rosterReducer", () => {
   it("adds characters, sorted by name ignoring capitals", () => {
@@ -54,6 +56,16 @@ describe("rosterReducer", () => {
     );
   });
 
+  it("never changes a saved character's kind", () => {
+    const state = run([{ type: "addCharacter", character: pip }]);
+    const changes = { kind: "npc", ac: 16 } as object;
+
+    expect(rosterReducer(state, { type: "updateCharacter", id: "pip", changes }).characters[0]).toEqual({
+      ...pip,
+      ac: 16,
+    });
+  });
+
   it("removes a character", () => {
     const state = run([
       { type: "addCharacter", character: pip },
@@ -88,13 +100,39 @@ describe("adding the party to an encounter", () => {
     });
   });
 
-  it("skips characters already in the encounter", () => {
+  it("skips NPCs and characters already in the encounter", () => {
     const combatants = [
       createCombatant(combatantFromCharacter(pip, "c1")),
       createCombatant({ id: "goblin", name: "Goblin" }),
     ];
 
-    expect(charactersNotInEncounter([pip, thorin], combatants)).toEqual([thorin]);
+    expect(partyNotInEncounter([pip, thorin, goblin], combatants)).toEqual([thorin]);
+  });
+});
+
+describe("adding a saved NPC to an encounter", () => {
+  const names = (count: number, ...taken: string[]) =>
+    combatantsFromNpc(
+      goblin,
+      Array.from({ length: count }, (_, i) => `g${i}`),
+      taken.map((name) => ({ name }))
+    ).map((c) => c.name);
+
+  it("makes full-HP NPCs that each roll their own initiative", () => {
+    const rolls = [0.5, 0];
+    const added = combatantsFromNpc(goblin, ["a", "b"], [], () => rolls.shift()!);
+
+    expect(added).toEqual([
+      { id: "a", name: "Goblin 1", kind: "npc", initiative: 13, initiativeBonus: 2, ac: 15, maxHp: 7, hp: 7 },
+      { id: "b", name: "Goblin 2", kind: "npc", initiative: 3, initiativeBonus: 2, ac: 15, maxHp: 7, hp: 7 },
+    ]);
+  });
+
+  it("gives them names that can be told apart", () => {
+    expect(names(1)).toEqual(["Goblin"]);
+    expect(names(1, "Goblin")).toEqual(["Goblin 2"]);
+    expect(names(2, "goblin 1", "Goblin 4")).toEqual(["Goblin 5", "Goblin 6"]);
+    expect(names(1, "Goblin Boss", "Hobgoblin 3")).toEqual(["Goblin"]);
   });
 });
 
