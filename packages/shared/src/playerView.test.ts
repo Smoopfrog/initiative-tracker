@@ -77,6 +77,19 @@ describe("canPlayerDo", () => {
     expect(canPlayerDo(state, damage("extra"), null)).toBe(false);
   });
 
+  it("allows setting initiative for their own character, and nobody else's", () => {
+    const set = (initiatives: Record<string, number>): EncounterAction => ({
+      type: "setInitiatives",
+      initiatives,
+    });
+
+    expect(canPlayerDo(state, set({ pip: 15 }), "c-pip")).toBe(true);
+    expect(canPlayerDo(state, set({ pip: 15, ogre: 1 }), "c-pip")).toBe(false);
+    expect(canPlayerDo(state, set({ lyra: 1 }), "c-pip")).toBe(false);
+    expect(canPlayerDo(state, set({ pip: 15 }), null)).toBe(false);
+    expect(canPlayerDo(state, set({}), "c-pip")).toBe(false);
+  });
+
   it("leaves turns and stats to the DM", () => {
     expect(canPlayerDo(state, { type: "nextTurn" }, "c-pip")).toBe(false);
     expect(
@@ -92,6 +105,10 @@ describe("playerReducer", () => {
     { type: "applyDamage", id: "pip", amount: 5 },
     { type: "grantTempHp", id: "pip", amount: 4 },
     { type: "addCondition", id: "pip", condition: { name: "Prone" } },
+    // First, tied with Lyra, between her and the ogre, and last.
+    ...[25, 12, 10, 3].map(
+      (initiative): EncounterAction => ({ type: "setInitiatives", initiatives: { pip: initiative } })
+    ),
   ])("shows what the DM's phone and the server will: $type", (action) => {
     expect(playerReducer(view, action, "c-pip")).toEqual(
       toPlayerView(encounterReducer(state, action))
@@ -103,6 +120,8 @@ describe("playerReducer", () => {
       { type: "applyDamage", id: "ogre", amount: 5 },
       { type: "applyDamage", id: "lyra", amount: 5 },
       { type: "nextTurn" },
+      { type: "setInitiatives", initiatives: { ogre: 1 } },
+      { type: "setInitiatives", initiatives: { pip: 20 } }, // already 20
       { type: "heal", id: "pip", amount: 5 }, // already at full HP
     ];
 

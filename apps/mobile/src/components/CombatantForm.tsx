@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
   describeInitiativeRoll,
   parseCombatantForm,
@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { signedKeyboard } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 
 /** Holds the form's text and errors. `submit` returns the parsed values, or null if invalid. */
@@ -70,9 +71,6 @@ const kindOptions = [
   { value: "pc", label: "Player character" },
   { value: "npc", label: "NPC / monster" },
 ] as const satisfies readonly { value: CombatantKind; label: string }[];
-
-// iOS's number pad has no minus key, so signed fields get the punctuation keyboard.
-const signedKeyboard = Platform.OS === "ios" ? "numbers-and-punctuation" : "numeric";
 
 interface CombatantFormProps {
   form: ReturnType<typeof useCombatantForm>;

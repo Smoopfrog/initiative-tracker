@@ -6,6 +6,7 @@ import { CombatantForm, useCombatantForm } from "@/components/CombatantForm";
 import { ConditionBadge } from "@/components/ConditionBadge";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { HpAdjuster } from "@/components/HpAdjuster";
+import { InitiativeSetter } from "@/components/InitiativeSetter";
 import { MissingItem } from "@/components/MissingItem";
 import { colors, spacing } from "@/constants/theme";
 import { useDmEncounter, useEditableCombatant, useEncounter } from "@/state/AppDataProvider";
@@ -37,6 +38,10 @@ function EditCombatant({ combatant }: { combatant: Combatant }) {
       <Stack.Screen options={{ title: combatant.name }} />
 
       <HpAdjuster combatant={combatant} dispatch={dispatch} />
+
+      {data.role === "player" ? (
+        <InitiativeSetter combatant={combatant} dispatch={dispatch} />
+      ) : null}
 
       <View style={styles.section}>
         <Text style={styles.heading} accessibilityRole="header">

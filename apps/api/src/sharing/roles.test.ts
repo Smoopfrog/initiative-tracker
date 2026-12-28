@@ -203,8 +203,17 @@ describe("what a player can change", () => {
     );
   });
 
+  it("is their own initiative, which moves them in the turn order", async () => {
+    await pick(player, pipId);
+    const response = await act(player, { type: "setInitiatives", initiatives: { pip: 21 } });
+
+    expect(response.statusCode).toBe(200);
+    expect((await open(dm)).state.combatants[0]).toMatchObject({ id: "pip", initiative: 21 });
+  });
+
   it.each<[string, EncounterAction]>([
     ["another player's character", damage("lyra")],
+    ["anyone else's initiative", { type: "setInitiatives", initiatives: { pip: 21, ogre: 1 } }],
     ["a monster", damage("ogre")],
     ["whose turn it is", { type: "nextTurn" }],
     ["starting combat", { type: "startCombat" }],

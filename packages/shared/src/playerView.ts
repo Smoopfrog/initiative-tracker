@@ -1,6 +1,7 @@
 import { isCustomCondition, type ActiveCondition, type Combatant } from "./combatant";
 import { encounterReducer, initialEncounterState, type EncounterAction, type EncounterState } from "./encounter";
 import { getHpStatus, type HpStatus } from "./hp";
+import { compareTurnOrder } from "./turnOrder";
 
 /** What a player sees of a monster: no numbers except its place in the order. */
 export interface HiddenCombatant {
@@ -55,23 +56,29 @@ function hide(combatant: Combatant): HiddenCombatant {
   };
 }
 
-/** Players change only their own character's HP and conditions. The DM can do anything. */
+/** Players change only their own character's HP, conditions and initiative. The DM can do anything. */
 export function canPlayerDo(
   state: Pick<PlayerEncounterState, "combatants">,
   action: EncounterAction,
   characterId: string | null
 ): boolean {
+  const isTheirs = (id: string) =>
+    state.combatants.some((c) => c.id === id && isPlayedBy(c, characterId));
+
   switch (action.type) {
     case "applyDamage":
     case "heal":
     case "grantTempHp":
     case "addCondition":
     case "removeCondition":
-      return state.combatants.some((c) => c.id === action.id && isPlayedBy(c, characterId));
+      return isTheirs(action.id);
+    case "setInitiatives": {
+      const ids = Object.keys(action.initiatives);
+      return ids.length > 0 && ids.every(isTheirs);
+    }
     case "addCombatant":
     case "removeCombatant":
     case "updateCombatant":
-    case "setInitiatives":
     case "startCombat":
     case "nextTurn":
     case "previousTurn":
@@ -94,19 +101,36 @@ export function playerReducer(
   action: EncounterAction,
   characterId: string | null
 ): PlayerEncounterState {
-  if (!("id" in action) || !canPlayerDo(state, action, characterId)) {
+  if (!canPlayerDo(state, action, characterId)) {
     return state;
   }
 
-  const before = state.combatants.find((c) => c.id === action.id);
+  const theirs = state.combatants.filter((c) => isPlayedBy(c, characterId));
+  const changed = encounterReducer({ ...initialEncounterState, combatants: theirs }, action)
+    .combatants.filter((c) => !theirs.includes(c));
 
-  if (!before || before.hidden) {
-    return state;
-  }
-
-  const [after] = encounterReducer({ ...initialEncounterState, combatants: [before] }, action).combatants;
-
-  return after === before
-    ? state
-    : { ...state, combatants: state.combatants.map((c) => (c === before ? after : c)) };
+  return changed.reduce(replaceCombatant, state);
 }
+
+/** Swaps in a changed combatant, moving it if its place in the turn order changed. */
+function replaceCombatant(state: PlayerEncounterState, changed: Combatant): PlayerEncounterState {
+  const before = state.combatants.find((c) => c.id === changed.id);
+
+  if (before?.initiative === changed.initiative) {
+    return { ...state, combatants: state.combatants.map((c) => (c === before ? changed : c)) };
+  }
+
+  const others = state.combatants.filter((c) => c !== before);
+  const next = others.findIndex((other) => goesBefore(changed, other));
+  const index = next === -1 ? others.length : next;
+  return { ...state, combatants: [...others.slice(0, index), changed, ...others.slice(index)] };
+}
+
+/**
+ * A monster's bonus is secret, so a tie with one is a guess, in the player's
+ * favor. The server knows, and its answer puts it right a moment later.
+ */
+const goesBefore = (combatant: Combatant, other: VisibleCombatant) =>
+  other.hidden
+    ? combatant.initiative >= other.initiative
+    : compareTurnOrder(combatant, other) < 0;

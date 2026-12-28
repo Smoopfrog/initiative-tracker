@@ -30,7 +30,9 @@ export default function PickCharacterScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.text}>You can change this character&apos;s HP and conditions.</Text>
+      <Text style={styles.text}>
+        You can change this character&apos;s HP, conditions and initiative.
+      </Text>
       {data?.characters.map(({ id, name, player }) => (
         <ChoiceRow
           key={id}

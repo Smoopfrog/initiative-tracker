@@ -39,7 +39,7 @@ export default function ShareScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.text}>
         Players see the turn order and every player character. They can change only their own
-        character&apos;s HP and conditions, and never see a monster&apos;s HP or AC.
+        character&apos;s HP, conditions and initiative, and never see a monster&apos;s HP or AC.
       </Text>
 
       {data ? (
