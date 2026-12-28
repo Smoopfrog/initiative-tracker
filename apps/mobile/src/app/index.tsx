@@ -5,6 +5,7 @@ import { isPlayedBy, type EncounterState, type PlayerEncounterState } from "@ini
 import { Button } from "@/components/Button";
 import { ClearButtons } from "@/components/ClearButtons";
 import { CombatantCard } from "@/components/CombatantCard";
+import { EncounterStatus } from "@/components/EncounterStatus";
 import { EncounterTools } from "@/components/EncounterTools";
 import { PlayerTurnBar } from "@/components/PlayerTurnBar";
 import { SyncBanner } from "@/components/SyncBanner";
@@ -54,11 +55,16 @@ function DmEncounter({ state }: { state: EncounterState }) {
           />
         )}
         contentContainerStyle={styles.list}
-        ListHeaderComponent={<EncounterTools />}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <EncounterStatus />
+            <EncounterTools />
+          </View>
+        }
         ListFooterComponent={
           <View style={styles.footer}>
             <Button
-              label="Share with players"
+              label="Invite players"
               variant="secondary"
               onPress={() => router.push("/share")}
             />
@@ -130,6 +136,7 @@ function PlayerEncounter({ state, characterId }: PlayerEncounterProps) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.lg, gap: spacing.md },
+  header: { gap: spacing.md },
   footer: { marginTop: spacing.lg },
   empty: { alignItems: "center", gap: spacing.lg, marginTop: spacing.xl },
   text: { color: colors.textMuted, fontSize: 16 },

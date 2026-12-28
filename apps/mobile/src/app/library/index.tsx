@@ -59,7 +59,7 @@ export default function LibraryScreen() {
         ListFooterComponent={
           <View style={styles.footer}>
             <Button
-              label="Join or switch encounter"
+              label="Encounters"
               variant="secondary"
               onPress={() => router.push("/encounters")}
             />

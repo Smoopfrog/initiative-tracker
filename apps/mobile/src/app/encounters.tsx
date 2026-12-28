@@ -7,19 +7,17 @@ import { ChoiceRow } from "@/components/ChoiceRow";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText } from "@/components/ErrorText";
 import { Field } from "@/components/Field";
+import { OwnEncounters } from "@/components/OwnEncounters";
 import { colors, spacing } from "@/constants/theme";
 import { useApiData, useTask } from "@/hooks/useApiData";
-import { useSwitcher } from "@/state/AppDataProvider";
+import { useEncounter, useSwitcher } from "@/state/AppDataProvider";
+import type { EncounterList } from "@/state/appRemote";
 
-interface EncounterList {
-  encounters: { id: string; name: string; combatantCount: number }[];
-  joined: { id: string; campaignId: string; name: string; dm: string }[];
-}
-
-/** Join an encounter with a code, or switch between the ones this user is in. */
+/** The encounters this user runs or plays in: start, join, or switch to one. */
 export default function EncountersScreen() {
   const { encounterId, campaignId, request, openEncounter, leaveCampaign } = useSwitcher();
   const { data, error, reload } = useApiData<EncounterList>("/encounters");
+  const isDm = useEncounter().data.role === "dm";
   const [code, setCode] = useState("");
   const task = useTask();
 
@@ -56,6 +54,8 @@ export default function EncountersScreen() {
       }
     });
 
+  const own = data ? <OwnEncounters encounters={data.encounters} onOpen={open} /> : null;
+
   return (
     <ScrollView
       style={styles.screen}
@@ -64,6 +64,9 @@ export default function EncountersScreen() {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
+      {/* What this user is doing now comes first. */}
+      {isDm ? own : null}
+
       <Text style={styles.heading} accessibilityRole="header">
         Join a DM&apos;s encounter
       </Text>
@@ -106,21 +109,7 @@ export default function EncountersScreen() {
         </View>
       ))}
 
-      {data && data.encounters.length > 0 ? (
-        <Text style={styles.heading} accessibilityRole="header">
-          You&apos;re the DM
-        </Text>
-      ) : null}
-      {data?.encounters.map(({ id, name, combatantCount }) => (
-        <ChoiceRow
-          key={id}
-          title={name}
-          details={`${combatantCount} combatant${combatantCount === 1 ? "" : "s"}`}
-          selected={id === encounterId}
-          disabled={task.busy}
-          onPress={() => task.run(() => open(id))}
-        />
-      ))}
+      {isDm ? null : own}
 
       <Account />
     </ScrollView>

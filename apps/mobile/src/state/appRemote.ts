@@ -11,9 +11,20 @@ interface RequestOptions {
 /** Calls the API as the signed-in user. */
 export type ApiRequest = <Result>(path: string, options?: RequestOptions) => Promise<Result>;
 
-interface EncounterSummary {
+/** One the user runs as the DM. */
+export interface OwnEncounter {
   id: string;
+  campaignId: string;
+  name: string;
   combatantCount: number;
+  /** Whether players can see it. */
+  isLive: boolean;
+}
+
+/** GET /encounters: the user's own, and the live one of each campaign they joined. */
+export interface EncounterList {
+  encounters: OwnEncounter[];
+  joined: { id: string; campaignId: string; name: string; dm: string }[];
 }
 
 const loadCharacters = async (request: ApiRequest) =>
@@ -28,10 +39,7 @@ const loadEncounter = (request: ApiRequest, id: string) =>
  * they get the one they joined instead.
  */
 async function openLatestEncounter(request: ApiRequest): Promise<ApiEncounter> {
-  const { encounters, joined } = await request<{
-    encounters: EncounterSummary[];
-    joined: { id: string }[];
-  }>("/encounters");
+  const { encounters, joined } = await request<EncounterList>("/encounters");
   const [own] = encounters;
   const latest = own?.combatantCount ? own : (joined[0] ?? own);
 

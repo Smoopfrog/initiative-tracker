@@ -42,7 +42,8 @@ function SignedInApp() {
 }
 
 function Screens() {
-  const isDm = useEncounter().data.role === "dm";
+  const { data } = useEncounter();
+  const isDm = data.role === "dm";
 
   // On iOS 26+ the default header is see-through, and screens start underneath it.
   return (
@@ -50,7 +51,7 @@ function Screens() {
       <Stack.Screen
         name="index"
         options={{
-          title: "Encounter",
+          title: data.encounterName,
           headerLeft: () =>
             isDm ? (
               <Button label="Library" variant="text" onPress={() => router.push("/library")} />
@@ -89,6 +90,14 @@ function Screens() {
       />
       <Stack.Screen name="combatant/[id]/conditions" options={{ presentation: "modal", title: "Conditions" }} />
       <Stack.Screen name="encounters" options={{ title: "Encounters" }} />
+      <Stack.Screen
+        name="edit-encounter"
+        options={{
+          presentation: "modal",
+          title: "Edit encounter",
+          headerLeft: () => <CloseModalButton label="Close" />,
+        }}
+      />
 
       <Stack.Protected guard={!isDm}>
         <Stack.Screen
@@ -106,7 +115,7 @@ function Screens() {
           name="share"
           options={{
             presentation: "modal",
-            title: "Share",
+            title: "Invite players",
             headerLeft: () => <CloseModalButton label="Close" />,
           }}
         />

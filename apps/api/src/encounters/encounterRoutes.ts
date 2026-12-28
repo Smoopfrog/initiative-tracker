@@ -22,7 +22,9 @@ import {
   listJoinedEncounters,
   loadEncounter,
   recordAction,
+  renameEncounter,
   saveEncounterChanges,
+  setLiveEncounter,
   type Encounter,
 } from "./encounterRepository";
 import { toResponse, type EncounterResponse } from "./encounterResponse";
@@ -34,6 +36,8 @@ const createBody = z.object({
   campaignId: z.uuid().optional(),
   name: nameSchema,
 });
+
+const renameBody = z.object({ name: nameSchema });
 
 const actionBody = z.object({
   /** Made by the client, and the same on every retry, so a change is never made twice. */
@@ -76,7 +80,7 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
     const { id = randomUUID(), name } = request.body;
     const user = getUser(request);
 
-    const campaignId = await withTransaction(pool, async (client) => {
+    const created = await withTransaction(pool, async (client) => {
       const wanted = request.body.campaignId;
 
       if (wanted && !(await ownsCampaign(client, user.id, wanted))) {
@@ -86,12 +90,13 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
       return insertEncounter(client, user, id, name, wanted);
     });
 
-    if (!campaignId) {
+    if (!created) {
       throw new HttpError(409, "An encounter with that id already exists");
     }
 
+    const { campaignId, isLive } = created;
     const encounter: Encounter = { id, campaignId, name, version: 1, state: initialEncounterState };
-    return reply.code(201).send(toResponse(encounter, { role: "dm" }));
+    return reply.code(201).send(toResponse(encounter, { role: "dm", isLive }));
   });
 
   app.get("/encounters/:id", { schema: { params: idParams } }, async (request) => {
@@ -169,9 +174,50 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
     }
   );
 
+  app.patch(
+    "/encounters/:id",
+    { schema: { params: idParams, body: renameBody } },
+    async (request, reply) => {
+      const { id } = request.params;
+
+      if (!(await renameEncounter(pool, getUser(request).id, id, request.body.name))) {
+        throw notFound("Encounter");
+      }
+
+      void live.refresh(id);
+      return reply.code(204).send();
+    }
+  );
+
+  /** Shows this encounter to the campaign's players, instead of the one they had. */
+  app.post(
+    "/encounters/:id/go-live",
+    { schema: { params: idParams } },
+    async (request, reply) => {
+      const campaignId = await withTransaction(pool, (client) =>
+        setLiveEncounter(client, getUser(request).id, request.params.id)
+      );
+
+      if (!campaignId) {
+        throw notFound("Encounter");
+      }
+
+      live.refreshCampaign(campaignId);
+      return reply.code(204).send();
+    }
+  );
+
   app.delete("/encounters/:id", { schema: { params: idParams } }, async (request, reply) => {
-    if (!(await deleteEncounter(pool, getUser(request).id, request.params.id))) {
+    const result = await withTransaction(pool, (client) =>
+      deleteEncounter(client, getUser(request).id, request.params.id)
+    );
+
+    if (result === "notFound") {
       throw notFound("Encounter");
+    }
+
+    if (result === "live") {
+      throw new HttpError(409, "Your players can see this one. Show them another one first");
     }
 
     void live.refresh(request.params.id);

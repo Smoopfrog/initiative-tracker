@@ -48,7 +48,9 @@ Settings are environment variables, all optional:
 | `GET /encounters/:id` | One encounter with its combatants, and your `role` in it. Players don't get monsters' numbers |
 | `POST /encounters/:id/actions` | Change an encounter: `{ "actionId": "<new uuid>", "action": { "type": "nextTurn" }, "expectedTurn": { "round": 1, "activeCombatantId": "…" } }` |
 | `GET /encounters/:id/live` | A WebSocket that sends the encounter when it opens and after every change |
-| `DELETE /encounters/:id` | Delete an encounter |
+| `PATCH /encounters/:id` | Rename an encounter |
+| `POST /encounters/:id/go-live` | Show it to the campaign's players, instead of the one they had |
+| `DELETE /encounters/:id` | Delete an encounter, unless players can see it (409) |
 | `POST /campaigns/:id/join-code` | For the DM: make a join code, or replace it so the old one stops working |
 | `GET /campaigns/:id/sharing` | For the DM: the code and who has joined |
 | `POST /join` | Join a campaign: `{ "code": "ABCD-EFGH" }` |
@@ -68,7 +70,7 @@ Connect to `ws://localhost:3000/encounters/:id/live` and send `{ "type": "signIn
 - `{ "type": "encounter", "encounter": { … } }`: the same thing `GET /encounters/:id` returns, on connecting and after every change.
 - `{ "type": "ping" }` every 25 seconds. A client that hears nothing for longer has lost its connection.
 
-It closes with 4401 (sign in again), 4404 (the encounter is gone, or you were removed), 4408 (no sign-in message came in time) or 1011 (a server problem). For the last two, reconnect.
+It closes with 4401 (sign in again), 4404 (the encounter is gone, the DM moved on to another one, or you were removed), 4408 (no sign-in message came in time) or 1011 (a server problem). For the last two, reconnect.
 
 ## Database
 
@@ -123,6 +125,8 @@ The SRD's license (CC BY 4.0) requires credit, which is the `attribution` text i
 - **The server checks permissions, whatever the app shows.** `canPlayerDo` in `packages/shared` decides, so the app can use the same rule to hide buttons. A player gets a 403 rather than a 404 here, because they already know the encounter exists.
 - **Players belong to a campaign, not an encounter**, so they join and pick a character once. They can only open its live encounter, and the API answers 404 for the others, so a fight the DM is still preparing stays secret.
 - **Every encounter is in a campaign**, and the first one is made automatically. Allowing encounters without one would mean two ways to share and check access.
+- **The live encounter can't be deleted**, so players are never left with nothing. Going live and deleting lock the same row, so one always sees what the other did.
+- **Locks are always taken in the same order**, encounter first and campaign second, so two requests can't end up waiting for each other.
 - **Access is checked after locking the encounter and its campaign**, so once a player is removed, none of their changes can still get in.
 - **Removing a player also resets the join code**, because they still know the old one. Joining locks the campaign while it checks the code, so nobody can slip back in while they are being removed.
 - **Join codes are random, not chosen**, and there are about 850 billion of them, so guessing one is hopeless. They skip letters that look alike, such as O and 0.

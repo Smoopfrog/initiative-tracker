@@ -62,6 +62,7 @@ describe("encounters", () => {
       name: "Ambush",
       version: 1,
       role: "dm",
+      isLive: true,
       state: initialEncounterState,
     });
 
@@ -83,6 +84,10 @@ describe("encounters", () => {
 
   it("deletes an encounter", async () => {
     await send(goblin);
+    const other = (
+      await user.inject({ method: "POST", url: "/encounters", body: { name: "Next" } })
+    ).json();
+    await user.inject({ method: "POST", url: `/encounters/${other.id}/go-live` });
     const response = await user.inject({ method: "DELETE", url: `/encounters/${id}` });
 
     expect(response.statusCode).toBe(204);

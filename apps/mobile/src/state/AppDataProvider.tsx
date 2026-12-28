@@ -51,6 +51,8 @@ interface EncounterSwitcher {
   request: ApiRequest;
   /** Opens another encounter. Throws if it can't. */
   openEncounter: (id: string) => Promise<void>;
+  /** Shows an encounter to its campaign's players. Throws if it can't. */
+  goLive: (id: string) => Promise<void>;
   /** Leaves a campaign the user joined. Throws if it can't. */
   leaveCampaign: (id: string) => Promise<void>;
 }
@@ -65,7 +67,7 @@ const NOT_LIVE_AFTER_MS = 5_000;
 type Phase =
   | { name: "loading" }
   | { name: "failed"; message: string }
-  /** The encounter was deleted, or the DM removed this user. */
+  /** The DM moved on to another encounter, deleted this one, or removed this user. */
   | { name: "noAccess" }
   /** An empty account on a device with data from before accounts existed. */
   | { name: "offerImport"; deviceData: DeviceData; data: AppData; error?: string }
@@ -171,8 +173,8 @@ export function AppDataProvider({ session, children }: { session: Session; child
     case "noAccess":
       return (
         <CenteredMessage
-          title="You're no longer in that encounter"
-          text="The DM removed you from it or deleted it. To join again, ask for the current code."
+          title="That encounter is closed"
+          text="Your DM may have moved on to another one. If you don't see it next, ask them for the current join code."
         >
           <Button label="Continue" onPress={reload} />
         </CenteredMessage>
@@ -235,7 +237,7 @@ interface ReadyProviderProps {
   userId: string;
   token: string;
   onSignedOut: () => void;
-  /** The encounter was deleted, or this user was removed from it. */
+  /** The DM moved on to another encounter, deleted this one, or removed this user. */
   onNoAccess: () => void;
   onOpened: (data: AppData) => void;
   children: ReactNode;
@@ -336,6 +338,8 @@ function ReadyProvider({
     onOpened(data);
   };
 
+  const goLive = (id: string) => request<void>(`/encounters/${id}/go-live`, { method: "POST" });
+
   const leaveCampaign = async (id: string) => {
     isLeaving.current = id === campaignId;
 
@@ -354,7 +358,9 @@ function ReadyProvider({
 
   return (
     <StoreContext value={store}>
-      <SwitcherContext value={{ encounterId, campaignId, request, openEncounter, leaveCampaign }}>
+      <SwitcherContext 
+        value={{ encounterId, campaignId, request, openEncounter, goLive, leaveCampaign }}
+      >
         <LiveContext value={isLive}>{children}</LiveContext>
       </SwitcherContext>
     </StoreContext>
@@ -402,7 +408,7 @@ export function useDmEncounter() {
     throw new Error("useDmEncounter is only for the DM");
   }
 
-  return { state: data.encounter, dispatch };
+  return { state: data.encounter, isLive: data.isLive, dispatch };
 }
 
 /** A combatant this user may change: any of them for the DM, their own character for a player. */

@@ -1,7 +1,8 @@
 import type { Queryable } from "../db";
 
 export type Access =
-  | { role: "dm" }
+  /** `isLive` is whether players can see the encounter. */
+  | { role: "dm"; isLive: boolean }
   /** `characterId` is null until the player picks who they're playing. */
   | { role: "player"; characterId: string | null };
 
@@ -16,6 +17,12 @@ export const playedCharacterId = (encounterId: "e.id" | "p.live_encounter_id") =
     WHERE npc.encounter_id = ${encounterId} AND npc.character_id = m.character_id AND npc.kind = 'npc'
   ) THEN NULL ELSE m.character_id END`;
 
+interface AccessRow {
+  isDm: boolean;
+  isLive: boolean;
+  characterId: string | null;
+}
+
 /**
  * What this user is in an encounter: its DM, one of its players, or null for
  * neither. Players only have access while it's the campaign's live encounter.
@@ -25,8 +32,9 @@ export async function findAccess(
   userId: string,
   encounterId: string
 ): Promise<Access | null> {
-  const { rows } = await db.query<{ isDm: boolean; characterId: string | null }>(
-    `SELECT p.owner_id = $2 AS "isDm", ${playedCharacterId("e.id")} AS "characterId"
+  const { rows } = await db.query<AccessRow>(
+    `SELECT p.owner_id = $2 AS "isDm", p.live_encounter_id IS NOT DISTINCT FROM e.id AS "isLive",
+            ${playedCharacterId("e.id")} AS "characterId"
      FROM encounters e
      JOIN campaigns p ON p.id = e.campaign_id
      LEFT JOIN campaign_members m ON m.campaign_id = p.id AND m.user_id = $2
@@ -42,13 +50,14 @@ export async function findEveryAccess(
   db: Queryable,
   encounterId: string
 ): Promise<Map<string, Access>> {
-  const { rows } = await db.query<{ userId: string; isDm: boolean; characterId: string | null }>(
-    `SELECT p.owner_id AS "userId", true AS "isDm", NULL::uuid AS "characterId"
+  const { rows } = await db.query<AccessRow & { userId: string }>(
+    `SELECT p.owner_id AS "userId", true AS "isDm",
+            p.live_encounter_id IS NOT DISTINCT FROM e.id AS "isLive", NULL::uuid AS "characterId"
      FROM encounters e
      JOIN campaigns p ON p.id = e.campaign_id
      WHERE e.id = $1
      UNION ALL
-     SELECT m.user_id, false, ${playedCharacterId("e.id")}
+     SELECT m.user_id, false, true, ${playedCharacterId("e.id")}
      FROM encounters e
      JOIN campaigns p ON p.id = e.campaign_id AND p.live_encounter_id = e.id
      JOIN campaign_members m ON m.campaign_id = p.id
@@ -58,5 +67,5 @@ export async function findEveryAccess(
   return new Map(rows.map((row) => [row.userId, toAccess(row)]));
 }
 
-const toAccess = (row: { isDm: boolean; characterId: string | null }): Access =>
-  row.isDm ? { role: "dm" } : { role: "player", characterId: row.characterId };
+const toAccess = ({ isDm, isLive, characterId }: AccessRow): Access =>
+  isDm ? { role: "dm", isLive } : { role: "player", characterId };

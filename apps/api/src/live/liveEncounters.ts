@@ -180,7 +180,7 @@ export function createLiveEncounters(pool: Pool, log: FastifyBaseLogger, heartbe
       await refresh(encounterId);
     },
 
-    /** Refreshes a campaign's open encounters, after a change to its players. */
+    /** Refreshes a campaign's open encounters, after its players or live encounter change. */
     refreshCampaign: (campaignId: string) => refreshWhere("p.id", campaignId),
 
     /** Refreshes the open encounters of one DM, after a change that could affect any of them. */

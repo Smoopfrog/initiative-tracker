@@ -98,12 +98,57 @@ describe("a campaign with several encounters", () => {
     expect((await dm.inject(`/encounters/${secret.id}`)).statusCode).toBe(200);
   });
 
-  it("doesn't put a hidden encounter live when the live one is deleted", async () => {
-    const live = (await addEncounter(dm, {})).json();
-    await addEncounter(dm, { campaignId: live.campaignId });
-    await dm.inject({ method: "DELETE", url: `/encounters/${live.id}` });
-    await addEncounter(dm, { campaignId: live.campaignId });
+  it("switches players to another encounter, and hides the one they had", async () => {
+    const first = (await addEncounter(dm, {})).json();
+    const second = (await addEncounter(dm, { campaignId: first.campaignId })).json();
+    const code = await dm.inject({ method: "POST", url: `/campaigns/${first.campaignId}/join-code` });
+    await player.inject({ method: "POST", url: "/join", body: { code: code.json().joinCode } });
+    expect([first.isLive, second.isLive]).toEqual([true, false]);
 
-    expect((await campaignsOf(dm)).campaigns[0].liveEncounterId).toBeNull();
+    const response = await dm.inject({ method: "POST", url: `/encounters/${second.id}/go-live` });
+
+    expect(response.statusCode).toBe(204);
+    expect((await dm.inject(`/encounters/${second.id}`)).json().isLive).toBe(true);
+    expect((await dm.inject(`/encounters/${first.id}`)).json().isLive).toBe(false);
+    expect((await player.inject(`/encounters/${second.id}`)).statusCode).toBe(200);
+    expect((await player.inject(`/encounters/${first.id}`)).statusCode).toBe(404);
+    // Knowing the id doesn't let a player run the show.
+    for (const [method, url, body] of [
+      ["POST", `/encounters/${second.id}/go-live`, undefined],
+      ["PATCH", `/encounters/${second.id}`, { name: "Party time" }],
+      ["DELETE", `/encounters/${second.id}`, undefined],
+    ] as const) {
+      expect((await player.inject({ method, url, body })).statusCode).toBe(404);
+    }
+  });
+
+  it("only deletes an encounter players can't see", async () => {
+    const live = (await addEncounter(dm, {})).json();
+    const hidden = (await addEncounter(dm, { campaignId: live.campaignId })).json();
+    const remove = async (id: string) =>
+      (await dm.inject({ method: "DELETE", url: `/encounters/${id}` })).statusCode;
+
+    expect(await remove(live.id)).toBe(409);
+    expect(await remove(hidden.id)).toBe(204);
+    expect((await dm.inject("/encounters")).json().encounters).toMatchObject([
+      { id: live.id, isLive: true },
+    ]);
+  });
+
+  it("never deletes an encounter that goes live at the same moment", async () => {
+    const { campaignId } = (await addEncounter(dm, {})).json();
+
+    for (let round = 0; round < 20; round += 1) {
+      const { id } = (await addEncounter(dm, { campaignId })).json();
+      const [goLive, remove] = await Promise.all([
+        dm.inject({ method: "POST", url: `/encounters/${id}/go-live` }),
+        dm.inject({ method: "DELETE", url: `/encounters/${id}` }),
+      ]);
+
+      expect([
+        [204, 409],
+        [404, 204],
+      ]).toContainEqual([goLive.statusCode, remove.statusCode]);
+    }
   });
 });

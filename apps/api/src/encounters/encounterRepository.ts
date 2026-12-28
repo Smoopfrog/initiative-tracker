@@ -32,6 +32,8 @@ export interface EncounterSummary {
   name: string;
   round: number;
   combatantCount: number;
+  /** Whether players can see it. */
+  isLive: boolean;
   updatedAt: Date;
 }
 
@@ -42,12 +44,13 @@ export async function listEncounters(
 ): Promise<EncounterSummary[]> {
   const { rows } = await db.query<EncounterSummary>(
     `SELECT e.id, e.campaign_id AS "campaignId", e.name, e.round, e.updated_at AS "updatedAt",
-            count(c.id)::int AS "combatantCount"
+            count(c.id)::int AS "combatantCount",
+            p.live_encounter_id IS NOT DISTINCT FROM e.id AS "isLive"
      FROM encounters e
      JOIN campaigns p ON p.id = e.campaign_id
      LEFT JOIN combatants c ON c.encounter_id = e.id
      WHERE p.owner_id = $1
-     GROUP BY e.id
+     GROUP BY e.id, p.id
      ORDER BY e.updated_at DESC, e.id`,
     [ownerId]
   );
@@ -83,8 +86,8 @@ export async function listJoinedEncounters(
 /**
  * Adds an empty encounter to a campaign, or to the user's first one if none is
  * given. Doesn't check that the campaign is theirs. A campaign's only encounter
- * goes live at once; any other stays hidden from players. Returns the campaign's
- * id, or null if the encounter's id is already taken. Must run in a transaction.
+ * goes live at once; any other stays hidden from players. Returns null if the
+ * encounter's id is already taken. Must run in a transaction.
  */
 export async function insertEncounter(
   db: Queryable,
@@ -92,7 +95,7 @@ export async function insertEncounter(
   id: string,
   name: string,
   campaignId?: string
-): Promise<string | null> {
+): Promise<{ campaignId: string; isLive: boolean } | null> {
   const campaign = campaignId ?? (await findOrCreateCampaign(db, user));
   const { rowCount } = await db.query(
     "INSERT INTO encounters (id, name, campaign_id) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING",
@@ -103,27 +106,75 @@ export async function insertEncounter(
     return null;
   }
 
-  await db.query(
+  const live = await db.query(
     `UPDATE campaigns SET live_encounter_id = $2
      WHERE id = $1 AND NOT EXISTS (
        SELECT 1 FROM encounters WHERE campaign_id = $1 AND id <> $2
      )`,
     [campaign, id]
   );
-  return campaign;
+  return { campaignId: campaign, isLive: live.rowCount === 1 };
 }
 
+/** Returns false if this owner has no such encounter. */
+export async function renameEncounter(
+  db: Queryable,
+  ownerId: string,
+  id: string,
+  name: string
+): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE encounters e SET name = $3 FROM campaigns p
+     WHERE e.id = $1 AND p.id = e.campaign_id AND p.owner_id = $2`,
+    [id, ownerId, name]
+  );
+  return rowCount === 1;
+}
+
+/**
+ * Makes an encounter the one its campaign's players see, instead of whichever
+ * was before. Returns the campaign's id, or null if this owner has no such
+ * encounter. Must run in a transaction.
+ */
+export async function setLiveEncounter(
+  db: Queryable,
+  ownerId: string,
+  id: string
+): Promise<string | null> {
+  // Locked before the campaign, as in loadEncounter, so they can't deadlock.
+  await db.query("SELECT 1 FROM encounters WHERE id = $1 FOR KEY SHARE", [id]);
+  const { rows } = await db.query<{ id: string }>(
+    `UPDATE campaigns p SET live_encounter_id = e.id FROM encounters e
+     WHERE e.id = $1 AND p.id = e.campaign_id AND p.owner_id = $2
+     RETURNING p.id`,
+    [id, ownerId]
+  );
+  return rows[0]?.id ?? null;
+}
+
+/**
+ * Deletes an encounter, unless players can see it: they'd be left with nothing
+ * to look at. Must run in a transaction.
+ */
 export async function deleteEncounter(
   db: Queryable,
   ownerId: string,
   id: string
-): Promise<boolean> {
-  const { rowCount } = await db.query(
-    `DELETE FROM encounters e USING campaigns p
-     WHERE e.id = $1 AND p.id = e.campaign_id AND p.owner_id = $2`,
-    [id, ownerId]
-  );
-  return rowCount === 1;
+): Promise<"deleted" | "live" | "notFound"> {
+  // Going live needs this lock too, so it can't happen between the check and the delete.
+  await db.query("SELECT 1 FROM encounters WHERE id = $1 FOR UPDATE", [id]);
+  const access = await findAccess(db, ownerId, id);
+
+  if (access?.role !== "dm") {
+    return "notFound";
+  }
+
+  if (access.isLive) {
+    return "live";
+  }
+
+  await db.query("DELETE FROM encounters WHERE id = $1", [id]);
+  return "deleted";
 }
 
 interface ConditionRow {

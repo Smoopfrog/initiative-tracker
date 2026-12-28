@@ -203,6 +203,12 @@ describe("live updates", () => {
   });
 });
 
+it("sends a new name", async () => {
+  const live = await watching(player);
+  await dm.inject({ method: "PATCH", url: `/encounters/${id}`, body: { name: "Goblin ambush" } });
+  await vi.waitFor(() => expect(live.latest()).toMatchObject({ name: "Goblin ambush" }));
+});
+
 describe("who may connect", () => {
   it("closes on a wrong token, a message that isn't a sign-in, or a huge one", async () => {
     const wrong = watch("not-a-token");
@@ -251,12 +257,17 @@ describe("losing access", () => {
     expect(dmLive.socket.readyState).toBe(WebSocket.OPEN);
   });
 
-  it("closes for everyone when the encounter is deleted", async () => {
+  it("closes for players, but not the DM, when another encounter goes live, then for the DM when it's deleted", async () => {
     const [dmLive, playerLive] = [await watching(dm), await watching(player)];
-    await dm.inject({ method: "DELETE", url: `/encounters/${id}` });
+    const other = randomUUID();
+    await dm.inject({ method: "POST", url: "/encounters", body: { id: other, campaignId, name: "B" } });
+    await dm.inject({ method: "POST", url: `/encounters/${other}/go-live` });
 
-    expect(await dmLive.closed).toBe(CloseCode.noAccess);
     expect(await playerLive.closed).toBe(CloseCode.noAccess);
+    await vi.waitFor(() => expect(dmLive.latest()).toMatchObject({ isLive: false }));
+
+    await dm.inject({ method: "DELETE", url: `/encounters/${id}` });
+    expect(await dmLive.closed).toBe(CloseCode.noAccess);
   });
 });
 

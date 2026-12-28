@@ -83,9 +83,11 @@ The DM's library holds the party and any NPCs, saved between fights. **Add party
 
 ### Playing together
 
-1. **The DM** saves the players' characters under **Library**, adds them to the encounter, then taps **Share with players** for a join code.
-2. **Each player** creates an account, taps **Library**, then **Join or switch encounter**, and enters the code.
-3. They pick their character. Joining and picking are for the whole campaign, not one encounter. For now the app only shows one encounter per campaign. Only characters saved in the DM's library can be picked, never the NPCs. If the DM switches one to an NPC in the fight, nobody can play them until they're switched back.
+1. **The DM** saves the players' characters under **Library**, adds them to the encounter, then taps **Invite players** for a join code.
+2. **Each player** creates an account, taps **Encounters**, and enters the code.
+3. They pick their character. Joining and picking are for the whole campaign, not one encounter. Only characters saved in the DM's library can be picked, never the NPCs. If the DM switches one to an NPC in the fight, nobody can play them until they're switched back.
+
+The DM can prepare any number of fights under **Encounters**. Players only see one at a time, and a new one stays hidden until the DM taps **Show to players**. That one can't be deleted, so players always have something to look at.
 
 Players follow the turn order and change their own character's HP, conditions and initiative. Monsters show only as healthy, bloodied or down. The API enforces this and never sends the numbers; the app only hides buttons that wouldn't work. The app reopens the encounter that was open last. On a new device, someone who only plays gets the one they joined.
 

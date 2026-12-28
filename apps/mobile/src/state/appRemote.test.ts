@@ -7,12 +7,14 @@ import { createAppRemote, loadAppData, type ApiRequest } from "./appRemote";
 const data = toAppData([], {
   id: "e1",
   campaignId: "c1",
+  name: "Ambush",
   version: 4,
   role: "dm",
+  isLive: true,
   state: initialEncounterState,
 });
 const pip: Character = { id: "p", kind: "pc", name: "Pip", ac: 15, maxHp: 27, initiativeBonus: 4 };
-const answer = { id: "e1", campaignId: "c1", version: 5, role: "dm", state: initialEncounterState } as const;
+const answer = { id: "e1", campaignId: "c1", name: "Ambush", version: 5, role: "dm", isLive: true, state: initialEncounterState } as const;
 
 const setUp = (work: () => Promise<unknown>) => {
   const request = vi.fn(work);
@@ -27,17 +29,26 @@ describe("withEncounter", () => {
   const state = { ...initialEncounterState, round: 3 };
 
   it("takes a newer version of the same encounter, but not an older or another one", () => {
-    expect(withEncounter({ id: "e1", campaignId: "c1", version: 5, role, state })(data)).toMatchObject({
+    expect(withEncounter({ id: "e1", campaignId: "c1", name: "Ambush", version: 5, role, isLive: true, state })(data)).toMatchObject({
       encounterVersion: 5,
       encounter: { round: 3 },
     });
-    expect(withEncounter({ id: "e1", campaignId: "c1", version: 3, role, state })(data)).toBe(data);
-    expect(withEncounter({ id: "other", campaignId: "c1", version: 9, role, state })(data)).toBe(data);
+    expect(withEncounter({ id: "e1", campaignId: "c1", name: "Ambush", version: 3, role, isLive: true, state })(data)).toBe(data);
+    expect(withEncounter({ id: "other", campaignId: "c1", name: "Ambush", version: 9, role, isLive: true, state })(data)).toBe(data);
+  });
+
+  it("takes news that doesn't change the version, like going live or a new name", () => {
+    const news = { ...answer, version: 4, name: "Goblin ambush", isLive: false };
+
+    expect(withEncounter(news)(data)).toMatchObject({
+      encounterName: "Goblin ambush",
+      isLive: false,
+    });
   });
 
   it("takes a newly picked character, which has no new version", () => {
     const asPlayer = (characterId: string | null) =>
-      ({ id: "e1", campaignId: "c1", version: 4, role: "player", characterId, state }) as const;
+      ({ id: "e1", campaignId: "c1", name: "Ambush", version: 4, role: "player", characterId, state }) as const;
     const before = toAppData([], asPlayer(null));
 
     expect(withEncounter(asPlayer("c-pip"))(before)).toMatchObject({ characterId: "c-pip" });

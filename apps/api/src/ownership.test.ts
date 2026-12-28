@@ -42,6 +42,8 @@ describe("another account", () => {
   it.each([
     ["GET", `/encounters/${encounterId}`, undefined],
     ["DELETE", `/encounters/${encounterId}`, undefined],
+    ["PATCH", `/encounters/${encounterId}`, { name: "Mine now" }],
+    ["POST", `/encounters/${encounterId}/go-live`, undefined],
     ["POST", `/encounters/${encounterId}/actions`, { actionId: randomUUID(), action: { type: "clearEncounter" } }],
     ["PATCH", `/characters/${characterId}`, { ac: 1 }],
     ["DELETE", `/characters/${characterId}`, undefined],

@@ -4,7 +4,7 @@ import type { Encounter } from "./encounterRepository";
 
 export type EncounterResponse = Omit<Encounter, "state"> &
   (
-    | { role: "dm"; state: EncounterState }
+    | { role: "dm"; isLive: boolean; state: EncounterState }
     | { role: "player"; characterId: string | null; state: PlayerEncounterState }
   );
 

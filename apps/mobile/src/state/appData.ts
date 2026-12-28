@@ -13,7 +13,8 @@ import {
 
 /** The encounter, and what this user is in it. Players don't get monsters' numbers. */
 type EncounterForRole =
-  | { role: "dm"; encounter: EncounterState }
+  /** `isLive` is whether players can see the encounter. */
+  | { role: "dm"; isLive: boolean; encounter: EncounterState }
   /** `characterId` is null until they pick who they're playing. */
   | { role: "player"; characterId: string | null; encounter: PlayerEncounterState };
 
@@ -26,6 +27,7 @@ export type AppData = {
   roster: RosterState;
   encounterId: string;
   campaignId: string;
+  encounterName: string;
   /** The version the server last gave us, to tell which of two states is newer. */
   encounterVersion: number;
 } & EncounterForRole;
@@ -59,8 +61,8 @@ export const encounterChange = (
 ): AppAction => ({ target: "encounter", action, turn: { round, activeCombatantId } });
 
 /** An encounter as the API sends it. */
-export type ApiEncounter = { id: string; campaignId: string; version: number } & (
-  | { role: "dm"; state: EncounterState }
+export type ApiEncounter = { id: string; campaignId: string; name: string; version: number } & (
+  | { role: "dm"; isLive: boolean; state: EncounterState }
   | { role: "player"; characterId: string | null; state: PlayerEncounterState }
 );
 
@@ -69,10 +71,11 @@ const combine = (roster: RosterState, encounter: ApiEncounter): AppData => {
     roster,
     encounterId: encounter.id,
     campaignId: encounter.campaignId,
+    encounterName: encounter.name,
     encounterVersion: encounter.version,
   };
   return encounter.role === "dm"
-    ? { ...common, role: "dm", encounter: encounter.state }
+    ? { ...common, role: "dm", isLive: encounter.isLive, encounter: encounter.state }
     : {
         ...common,
         role: "player",
@@ -83,8 +86,9 @@ const combine = (roster: RosterState, encounter: ApiEncounter): AppData => {
 
 /**
  * Puts an encounter from the server into the app's data, unless that already has
- * something newer. Picking a character doesn't change the version, so the same
- * version can still bring news.
+ * something newer. Picking a character, renaming the encounter and
+ * showing it to players don't change the version, so the same version can still
+ * bring news.
  */
 export const withEncounter =
   (encounter: ApiEncounter) =>
