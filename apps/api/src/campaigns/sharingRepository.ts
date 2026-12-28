@@ -111,10 +111,10 @@ export async function removeMember(
 
 /**
  * SQL for whether character `c` can be played in campaign `p`: a player
- * character in the DM's library that isn't an NPC in the live encounter.
+ * in that campaign's party who isn't an NPC in the live encounter.
  */
 const IS_PLAYABLE = `
-  c.owner_id = p.owner_id AND c.kind = 'pc' AND NOT EXISTS (
+  c.campaign_id = p.id AND NOT EXISTS (
     SELECT 1 FROM combatants npc
     WHERE npc.encounter_id = p.live_encounter_id AND npc.character_id = c.id AND npc.kind = 'npc'
   )`;

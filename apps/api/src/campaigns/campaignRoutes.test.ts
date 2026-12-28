@@ -53,14 +53,96 @@ describe("campaigns", () => {
     const create = () =>
       dm.inject({ method: "POST", url: "/campaigns", body: { id, name: "Strahd" } });
 
-    expect((await create()).json()).toEqual({ id, name: "Strahd", liveEncounterId: null });
+    expect((await create()).json()).toEqual({ id, name: "Strahd", liveEncounterId: expect.any(String) });
     expect((await create()).statusCode).toBe(409);
+    expect((await dm.inject("/encounters")).json().encounters).toMatchObject([
+      { campaignId: id, name: "First encounter", isLive: true },
+    ]);
+  });
+
+  it("can be renamed and deleted, but only by their DM", async () => {
+    const { campaignId, id } = (await addEncounter(dm, {})).json();
+    const rename = (user: TestUser) =>
+      user.inject({ method: "PATCH", url: `/campaigns/${campaignId}`, body: { name: "Strahd" } });
+    const remove = (user: TestUser) =>
+      user.inject({ method: "DELETE", url: `/campaigns/${campaignId}` });
+
+    expect((await rename(player)).statusCode).toBe(404);
+    expect((await remove(player)).statusCode).toBe(404);
+    expect((await rename(dm)).statusCode).toBe(204);
+    expect((await campaignsOf(dm)).campaigns).toMatchObject([{ name: "Strahd" }]);
+    expect((await remove(dm)).statusCode).toBe(204);
+    expect((await campaignsOf(dm)).campaigns).toEqual([]);
+    expect((await dm.inject(`/encounters/${id}`)).statusCode).toBe(404);
   });
 
   it("can't be added to by anyone else", async () => {
     const { campaignId } = (await addEncounter(dm, {})).json();
 
     expect((await addEncounter(player, { campaignId })).statusCode).toBe(404);
+  });
+});
+
+describe("a campaign's party", () => {
+  const makeCampaign = async (name: string) =>
+    (await dm.inject({ method: "POST", url: "/campaigns", body: { name } })).json();
+  const save = async (name: string, kind: "pc" | "npc", campaignId: string) =>
+    (
+      await dm.inject({
+        method: "POST",
+        url: "/characters",
+        body: { name, kind, campaignId, ac: 15, maxHp: 20 },
+      })
+    ).json();
+  const namesIn = async (campaignId: string) =>
+    (await dm.inject(`/characters?campaignId=${campaignId}`))
+      .json()
+      .characters.map((c: { name: string }) => c.name);
+
+  it("is separate from other campaigns' parties, while NPCs are shared", async () => {
+    const [a, b] = [await makeCampaign("A"), await makeCampaign("B")];
+    const pip = await save("Pip", "pc", a.id);
+    await save("Lyra", "pc", b.id);
+    await save("Goblin", "npc", a.id);
+
+    expect(await namesIn(a.id)).toEqual(["Goblin", "Pip"]);
+    expect(await namesIn(b.id)).toEqual(["Goblin", "Lyra"]);
+    expect((await dm.inject(`/campaigns/${b.id}/characters`)).json().characters).toMatchObject([
+      { name: "Lyra" },
+    ]);
+
+    const addPip = (encounterId: string) =>
+      dm.inject({
+        method: "POST",
+        url: `/encounters/${encounterId}/actions`,
+        body: {
+          actionId: randomUUID(),
+          action: { type: "addCombatant", combatant: { id: "p", name: "Pip", characterId: pip.id } },
+        },
+      });
+    expect((await addPip(b.liveEncounterId)).statusCode).toBe(409);
+    expect((await addPip(a.liveEncounterId)).statusCode).toBe(200);
+  });
+
+  it("is deleted with the campaign, but the NPCs stay", async () => {
+    const [a, b] = [await makeCampaign("A"), await makeCampaign("B")];
+    await save("Pip", "pc", a.id);
+    await save("Goblin", "npc", a.id);
+    await dm.inject({ method: "DELETE", url: `/campaigns/${a.id}` });
+
+    expect((await dm.inject("/characters")).json().characters).toMatchObject([{ name: "Goblin" }]);
+    expect((await campaignsOf(dm)).campaigns).toMatchObject([{ id: b.id }]);
+  });
+
+  it("can't be added to by anyone else", async () => {
+    const { id } = await makeCampaign("A");
+    const response = await player.inject({
+      method: "POST",
+      url: "/characters",
+      body: { name: "Spy", campaignId: id, ac: 10, maxHp: 10 },
+    });
+
+    expect(response.statusCode).toBe(404);
   });
 });
 

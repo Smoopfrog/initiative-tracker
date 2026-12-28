@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
 import { ownsCampaign } from "../campaigns/campaignRepository";
-import { ownsCharacter } from "../characters/characterRepository";
+import { isAvailableInCampaign } from "../characters/characterRepository";
 import { withTransaction, type Pool } from "../db";
 import { HttpError, notFound } from "../errors";
 import type { LiveEncounters } from "../live/liveEncounters";
@@ -153,7 +153,10 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
         const characterId = linkedCharacterId(action);
 
         // Only the DM gets this far with a character, so it must be one of theirs.
-        if (characterId && !(await ownsCharacter(client, userId, characterId))) {
+        if (
+          characterId &&
+          !(await isAvailableInCampaign(client, userId, characterId, encounter.campaignId))
+        ) {
           throw new HttpError(409, "That character is no longer in your library");
         }
 

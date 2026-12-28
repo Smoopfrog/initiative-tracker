@@ -66,7 +66,7 @@ function DmEncounter({ state }: { state: EncounterState }) {
             <Button
               label="Invite players"
               variant="secondary"
-              onPress={() => router.push("/share")}
+              onPress={() => router.push("/campaign")}
             />
             <ClearButtons />
           </View>

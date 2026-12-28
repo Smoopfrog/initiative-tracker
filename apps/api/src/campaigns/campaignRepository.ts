@@ -56,6 +56,35 @@ export async function insertCampaign(
   return rowCount === 1;
 }
 
+/** Returns false if this owner has no such campaign. */
+export async function renameCampaign(
+  db: Queryable,
+  ownerId: string,
+  id: string,
+  name: string
+): Promise<boolean> {
+  const { rowCount } = await db.query(
+    "UPDATE campaigns SET name = $3 WHERE id = $1 AND owner_id = $2",
+    [id, ownerId, name]
+  );
+  return rowCount === 1;
+}
+
+/**
+ * Deletes a campaign with its party and encounters. Doesn't check whose it is.
+ * Returns the ids of those encounters. Must run in a transaction.
+ */
+export async function deleteCampaign(db: Queryable, id: string): Promise<string[]> {
+  // Deleting the campaign locks it first and its encounters second. Everything
+  // else does the opposite, so lock the encounters now to avoid a deadlock.
+  const { rows } = await db.query<{ id: string }>(
+    "SELECT id FROM encounters WHERE campaign_id = $1 ORDER BY id FOR UPDATE",
+    [id]
+  );
+  await db.query("DELETE FROM campaigns WHERE id = $1", [id]);
+  return rows.map((row) => row.id);
+}
+
 export async function ownsCampaign(db: Queryable, ownerId: string, id: string): Promise<boolean> {
   const { rowCount } = await db.query("SELECT 1 FROM campaigns WHERE id = $1 AND owner_id = $2", [
     id,

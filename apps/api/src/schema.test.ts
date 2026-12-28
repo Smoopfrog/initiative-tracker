@@ -78,9 +78,9 @@ describe("database constraints", () => {
   it("keeps the combatant but clears its link when a character is deleted", async () => {
     const characterId = randomUUID();
     await pool.query(
-      `INSERT INTO characters (id, name, ac, max_hp, initiative_bonus, owner_id)
-       VALUES ($1, 'Pip', 15, 27, 4, $2)`,
-      [characterId, ownerId]
+      `INSERT INTO characters (id, name, ac, max_hp, initiative_bonus, owner_id, campaign_id)
+       VALUES ($1, 'Pip', 15, 27, 4, $2, $3)`,
+      [characterId, ownerId, campaignId]
     );
     await addCombatant("pip", { characterId });
     await pool.query("DELETE FROM characters");

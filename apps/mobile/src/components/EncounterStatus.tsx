@@ -7,7 +7,7 @@ import { colors, spacing } from "@/constants/theme";
 import { useTask } from "@/hooks/useApiData";
 import { useDmEncounter, useSwitcher } from "@/state/AppDataProvider";
 
-/** Tells the DM whether players can see this encounter, and leads to the others. */
+/** Tells the DM whether players can see this encounter, and leads to the rest of the campaign. */
 export function EncounterStatus() {
   const { isLive } = useDmEncounter();
   const { encounterId, goLive } = useSwitcher();
@@ -19,7 +19,7 @@ export function EncounterStatus() {
         <Text style={styles.text}>
           {isLive ? "Players can see this encounter" : "Only you can see this encounter"}
         </Text>
-        <Button label="Encounters" variant="text" onPress={() => router.push("/encounters")} />
+        <Button label="Campaign" variant="text" onPress={() => router.push("/campaign")} />
       </View>
       {isLive ? null : (
         // Two taps, because a slip would give the fight away.

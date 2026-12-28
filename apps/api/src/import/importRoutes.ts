@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
+import { findOrCreateCampaign } from "../campaigns/campaignRepository";
 import { insertCharacter } from "../characters/characterRepository";
 import { characterDetails, characterKind } from "../characters/characterRoutes";
 import { withTransaction, type Pool } from "../db";
@@ -45,14 +46,18 @@ export function importRoutes(app: App, pool: Pool) {
 
     // One transaction: either everything is imported or nothing is.
     await withTransaction(pool, async (client) => {
+      const campaignId = await findOrCreateCampaign(client, user);
+
       for (const character of characters) {
-        if (!(await insertCharacter(client, user.id, character))) {
+        const party = character.kind === "pc" ? campaignId : null;
+
+        if (!(await insertCharacter(client, user.id, character, party))) {
           throw new HttpError(409, "This party has already been imported");
         }
       }
 
       const id = randomUUID();
-      await insertEncounter(client, user, id, encounter.name);
+      await insertEncounter(client, user, id, encounter.name, campaignId);
       await saveEncounterChanges(client, id, initialEncounterState, state);
     });
 

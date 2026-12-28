@@ -57,6 +57,8 @@ interface EncounterSwitcher {
   goLive: (id: string) => Promise<void>;
   /** Leaves a campaign the user joined. Throws if it can't. */
   leaveCampaign: (id: string) => Promise<void>;
+  /** Deletes one of the user's own campaigns. Throws if it can't. */
+  deleteCampaign: (id: string) => Promise<void>;
 }
 
 const SwitcherContext = createContext<EncounterSwitcher | null>(null);
@@ -380,11 +382,12 @@ function ReadyProvider({
 
   const goLive = (id: string) => request<void>(`/encounters/${id}/go-live`, { method: "POST" });
 
-  const leaveCampaign = async (id: string) => {
+  /** Sends the request that gives up a campaign, then moves off it if it's open. */
+  const giveUpCampaign = async (id: string, path: string) => {
     isLeaving.current = id === campaignId;
 
     try {
-      await request(`/campaigns/${id}/members/${userId}`, { method: "DELETE" });
+      await request(path, { method: "DELETE" });
     } catch (error) {
       isLeaving.current = false;
       throw error;
@@ -392,14 +395,26 @@ function ReadyProvider({
 
     if (isLeaving.current) {
       // Nothing here can be saved anymore, so don't wait for it.
-      await loadAppData(request).then(onOpened, onNoAccess);
+      await loadAppData(request).then(onOpened, (error) => onFailed(messageOf(error)));
     }
   };
+
+  const leaveCampaign = (id: string) =>
+    giveUpCampaign(id, `/campaigns/${id}/members/${userId}`);
+  const deleteCampaign = (id: string) => giveUpCampaign(id, `/campaigns/${id}`);
 
   return (
     <StoreContext value={store}>
       <SwitcherContext 
-        value={{ encounterId, campaignId, request, openEncounter, goLive, leaveCampaign }}
+        value={{
+          encounterId,
+          campaignId,
+          request,
+          openEncounter,
+          goLive,
+          leaveCampaign,
+          deleteCampaign,
+        }}
       >
         <LiveContext value={isLive}>{children}</LiveContext>
       </SwitcherContext>

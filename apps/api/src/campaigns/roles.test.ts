@@ -41,6 +41,7 @@ beforeEach(async () => {
   stranger = await signUpTestUser(app, "stranger");
   await dm.inject({ method: "POST", url: "/campaigns", body: { id: campaignId, name: "Strahd" } });
   await dm.inject({ method: "POST", url: "/encounters", body: { id, campaignId, name: "Ambush" } });
+  await dm.inject({ method: "POST", url: `/encounters/${id}/go-live` });
 
   for (const [characterId, name] of [
     [pipId, "Pip"],
@@ -77,7 +78,7 @@ describe("a player's view", () => {
       joined: [{ id, campaignId, name: "Ambush", dm: "dungeon-master" }],
     });
     expect((await dm.inject("/encounters")).json()).toMatchObject({
-      encounters: [{ id }],
+      encounters: expect.arrayContaining([expect.objectContaining({ id, isLive: true })]),
       joined: [],
     });
   });

@@ -27,8 +27,9 @@ export interface EncounterList {
   joined: { id: string; campaignId: string; name: string; dm: string }[];
 }
 
-const loadCharacters = async (request: ApiRequest) =>
-  (await request<{ characters: Character[] }>("/characters")).characters;
+/** The user's NPCs, and that campaign's party if it's theirs. */
+const loadCharacters = async (request: ApiRequest, campaignId: string) =>
+  (await request<{ characters: Character[] }>(`/characters?campaignId=${campaignId}`)).characters;
 
 const loadEncounter = (request: ApiRequest, id: string) =>
   request<ApiEncounter>(`/encounters/${id}`);
@@ -50,16 +51,17 @@ async function openLatestEncounter(request: ApiRequest): Promise<ApiEncounter> {
 
 /** Loads the library and an encounter: the one asked for, or the best one to start with. */
 export async function loadAppData(request: ApiRequest, encounterId?: string): Promise<AppData> {
-  const [characters, encounter] = await Promise.all([
-    loadCharacters(request),
-    encounterId ? loadEncounter(request, encounterId) : openLatestEncounter(request),
-  ]);
-  return toAppData(characters, encounter);
+  const encounter = await (encounterId
+    ? loadEncounter(request, encounterId)
+    : openLatestEncounter(request));
+  // Second, because it's the encounter that says which campaign this is.
+  return toAppData(await loadCharacters(request, encounter.campaignId), encounter);
 }
 
-interface CampaignList {
-  campaigns: { id: string; liveEncounterId: string | null }[];
-  joined: { id: string; liveEncounterId: string | null }[];
+/** GET /campaigns: the ones the user runs, and the ones they joined. */
+export interface CampaignList {
+  campaigns: { id: string; name: string; liveEncounterId: string | null }[];
+  joined: { id: string; name: string; dm: string; liveEncounterId: string | null }[];
 }
 
 /**
@@ -92,6 +94,7 @@ export async function loadLiveEncounter(
 
 /** Whether there's nothing in the account yet, so importing can't clash with anything. */
 export const isEmpty = (data: AppData) =>
+  data.role === "dm" &&
   data.roster.characters.length === 0 && data.encounter.combatants.length === 0;
 
 export const importDeviceData = (
@@ -122,7 +125,7 @@ export function createAppRemote(
 
     async send({ id, action: change }, confirmed, isRetry) {
       if (change.target === "roster") {
-        await sendRosterAction(request, change.action, isRetry);
+        await sendRosterAction(request, confirmed.campaignId, change.action, isRetry);
         return appReducer(confirmed, change);
       }
 
@@ -145,12 +148,17 @@ export function createAppRemote(
   };
 }
 
-async function sendRosterAction(request: ApiRequest, action: RosterAction, isRetry: boolean) {
+async function sendRosterAction(
+  request: ApiRequest,
+  campaignId: string,
+  action: RosterAction,
+  isRetry: boolean
+) {
   switch (action.type) {
     case "addCharacter":
       // Taken on a retry means the first try worked.
       return allow(409, isRetry, () =>
-        request("/characters", { method: "POST", body: action.character })
+        request("/characters", { method: "POST", body: { ...action.character, campaignId } })
       );
     case "updateCharacter":
       return request(`/characters/${action.id}`, { method: "PATCH", body: action.changes });

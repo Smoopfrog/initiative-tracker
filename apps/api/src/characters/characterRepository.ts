@@ -3,25 +3,37 @@ import type { Queryable } from "../db";
 
 const COLUMNS = `id, kind, name, ac, max_hp AS "maxHp", initiative_bonus AS "initiativeBonus"`;
 
-/** Sorted like the app's roster: by name ignoring capitals, comparing character codes. */
-export async function listCharacters(db: Queryable, ownerId: string): Promise<Character[]> {
+/**
+ * Everyone this owner saved, or only the NPCs and one campaign's party. Sorted
+ * like the app's roster: by name ignoring capitals, comparing character codes.
+ */
+export async function listCharacters(
+  db: Queryable,
+  ownerId: string,
+  campaignId?: string
+): Promise<Character[]> {
   const { rows } = await db.query<Character>(
-    `SELECT ${COLUMNS} FROM characters WHERE owner_id = $1
+    `SELECT ${COLUMNS} FROM characters
+     WHERE owner_id = $1 AND ($2::uuid IS NULL OR campaign_id IS NULL OR campaign_id = $2)
      ORDER BY lower(name) COLLATE "C", id`,
-    [ownerId]
+    [ownerId, campaignId]
   );
   return rows;
 }
 
-/** Returns null if that id is already taken. */
+/**
+ * `campaignId` is whose party a player character joins; NPCs don't have one.
+ * Returns null if that id is already taken.
+ */
 export async function insertCharacter(
   db: Queryable,
   ownerId: string,
-  character: Character
+  character: Character,
+  campaignId: string | null
 ): Promise<Character | null> {
   const { rows } = await db.query<Character>(
-    `INSERT INTO characters (id, kind, name, ac, max_hp, initiative_bonus, owner_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `INSERT INTO characters (id, kind, name, ac, max_hp, initiative_bonus, owner_id, campaign_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (id) DO NOTHING
      RETURNING ${COLUMNS}`,
     [
@@ -32,6 +44,7 @@ export async function insertCharacter(
       character.maxHp,
       character.initiativeBonus,
       ownerId,
+      campaignId,
     ]
   );
   return rows[0] ?? null;
@@ -58,12 +71,18 @@ export async function updateCharacter(
   return rows[0] ?? null;
 }
 
-/** Whether this owner has that character. */
-export async function ownsCharacter(db: Queryable, ownerId: string, id: string): Promise<boolean> {
-  const { rowCount } = await db.query("SELECT 1 FROM characters WHERE id = $1 AND owner_id = $2", [
-    id,
-    ownerId,
-  ]);
+/** Whether a character can be in a campaign's fights: its party, and any of the owner's NPCs. */
+export async function isAvailableInCampaign(
+  db: Queryable,
+  ownerId: string,
+  id: string,
+  campaignId: string
+): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM characters
+     WHERE id = $1 AND owner_id = $2 AND (campaign_id IS NULL OR campaign_id = $3)`,
+    [id, ownerId, campaignId]
+  );
   return rowCount === 1;
 }
 

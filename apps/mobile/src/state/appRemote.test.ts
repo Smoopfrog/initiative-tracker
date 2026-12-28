@@ -66,7 +66,7 @@ describe("loadAppData", () => {
     ["a new one, if there are none", [], [], "new"],
   ])("without an id, opens %s", async (_, encounters, joined, expected) => {
     const request = vi.fn(async (path: string, options?: { method?: string }) => {
-      if (path === "/characters") return { characters: [] };
+      if (path === "/characters?campaignId=c1") return { characters: [] };
       if (path === "/encounters" && !options?.method) return { encounters, joined };
       return { ...answer, id: options?.method ? "new" : path.split("/").pop() };
     });
@@ -132,7 +132,7 @@ describe("loadLiveEncounter", () => {
         return { campaigns: [], joined: [{ id: "c1", liveEncounterId }] };
       }
 
-      if (path === "/characters") return { characters: [] };
+      if (path === "/characters?campaignId=c1") return { characters: [] };
       if (path !== `/encounters/${liveIds.at(-1)}`) throw new ApiError(404, "Not found");
       return { ...answer, id: liveIds.at(-1) };
     }) as ApiRequest;

@@ -96,6 +96,7 @@ beforeEach(async () => {
   player = await signUpTestUser(app, "player");
   await dm.inject({ method: "POST", url: "/campaigns", body: { id: campaignId, name: "Strahd" } });
   await dm.inject({ method: "POST", url: "/encounters", body: { id, campaignId, name: "Ambush" } });
+  await dm.inject({ method: "POST", url: `/encounters/${id}/go-live` });
   await dm.inject({
     method: "POST",
     url: "/characters",
@@ -247,6 +248,14 @@ describe("losing access", () => {
     await act(dm, damage("ogre"));
     await vi.waitFor(() => expect(hpOf(dmLive.latest(), "ogre")).toBe(58));
     expect(playerLive.received).toHaveLength(1);
+  });
+
+  it("closes for everyone when the campaign is deleted", async () => {
+    const [dmLive, playerLive] = [await watching(dm), await watching(player)];
+    await dm.inject({ method: "DELETE", url: `/campaigns/${campaignId}` });
+
+    expect(await dmLive.closed).toBe(CloseCode.noAccess);
+    expect(await playerLive.closed).toBe(CloseCode.noAccess);
   });
 
   it("closes only the device that signed out", async () => {

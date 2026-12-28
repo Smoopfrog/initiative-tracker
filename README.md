@@ -79,15 +79,15 @@ If the device has data saved from before accounts existed, an empty account is o
 
 ### The library
 
-The DM's library holds the party and any NPCs, saved between fights. **Add party** puts in every player character who isn't there yet. **Add** picks how many of each saved NPC or rulebook monster to put in, or makes a new combatant. Monsters are searched in the app itself, because the whole list is small and only downloads once. Each one rolls its own initiative and gets a number if it shares a name. Fights keep a copy of the stats, so editing the library never changes one that's going.
+The DM's library holds the party and any NPCs, saved between fights. Each campaign has its own party; NPCs are shared by all of them. **Add party** puts in every player character who isn't there yet. **Add** picks how many of each saved NPC or rulebook monster to put in, or makes a new combatant. Monsters are searched in the app itself, because the whole list is small and only downloads once. Each one rolls its own initiative and gets a number if it shares a name. Fights keep a copy of the stats, so editing the library never changes one that's going.
 
 ### Playing together
 
 1. **The DM** saves the players' characters under **Library**, adds them to the encounter, then taps **Invite players** for a join code.
-2. **Each player** creates an account, taps **Encounters**, and enters the code.
-3. They pick their character. Joining and picking are for the whole campaign, not one encounter. Only characters saved in the DM's library can be picked, never the NPCs. If the DM switches one to an NPC in the fight, nobody can play them until they're switched back.
+2. **Each player** creates an account, taps **Campaign**, then **Switch or join**, and enters the code.
+3. They pick their character. Joining and picking are for the whole campaign, not one encounter. Only characters in that campaign's party can be picked, never the NPCs. If the DM switches one to an NPC in the fight, nobody can play them until they're switched back.
 
-The DM can prepare any number of fights under **Encounters**. Players only see one at a time, and a new one stays hidden until the DM taps **Show to players**. That one can't be deleted, so players always have something to look at.
+The **Campaign** page has the encounters, players, join code and settings. The DM can prepare any number of fights there, and run more than one campaign. Players only see one at a time, and a new one stays hidden until the DM taps **Show to players**. That one can't be deleted, so players always have something to look at.
 
 When the DM shows another fight, players' phones move to it by themselves. A phone that was closed or offline catches up when it's back.
 

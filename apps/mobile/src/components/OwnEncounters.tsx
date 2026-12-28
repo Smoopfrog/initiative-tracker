@@ -7,21 +7,26 @@ import { ErrorText } from "@/components/ErrorText";
 import { Field } from "@/components/Field";
 import { colors, spacing } from "@/constants/theme";
 import { useTask } from "@/hooks/useApiData";
-import { useEncounter, useSwitcher } from "@/state/AppDataProvider";
+import { useSwitcher } from "@/state/AppDataProvider";
 import type { OwnEncounter } from "@/state/appRemote";
 
 interface OwnEncountersProps {
   encounters: OwnEncounter[];
-  /** Opens an encounter and goes to it. */
-  onOpen: (id: string) => Promise<void>;
 }
 
-/** The encounters this user runs as the DM, and a way to start another. */
-export function OwnEncounters({ encounters, onOpen }: OwnEncountersProps) {
-  const { encounterId, campaignId, request } = useSwitcher();
-  const isDm = useEncounter().data.role === "dm";
+/** The open campaign's encounters, and a way to start another. */
+export function OwnEncounters({ encounters }: OwnEncountersProps) {
+  const { encounterId, campaignId, request, openEncounter } = useSwitcher();
   const [name, setName] = useState("");
   const task = useTask();
+
+  const open = async (id: string) => {
+    if (id !== encounterId) {
+      await openEncounter(id);
+    }
+
+    router.dismissTo("/");
+  };
 
   const create = (nameToSend = name) =>
     task.run(async () => {
@@ -31,16 +36,15 @@ export function OwnEncounters({ encounters, onOpen }: OwnEncountersProps) {
 
       const { id } = await request<{ id: string }>("/encounters", {
         method: "POST",
-        // While playing in someone else's campaign, it goes in the user's own first one.
-        body: { name: nameToSend, ...(isDm ? { campaignId } : {}) },
+        body: { name: nameToSend, campaignId },
       });
-      await onOpen(id);
+      await open(id);
     });
 
   return (
     <>
       <Text style={styles.heading} accessibilityRole="header">
-        You&apos;re the DM
+        Encounters
       </Text>
       {encounters.map((encounter) => (
         <View key={encounter.id} style={styles.row}>
@@ -50,7 +54,7 @@ export function OwnEncounters({ encounters, onOpen }: OwnEncountersProps) {
               details={describe(encounter)}
               selected={encounter.id === encounterId}
               disabled={task.busy}
-              onPress={() => task.run(() => onOpen(encounter.id))}
+              onPress={() => task.run(() => open(encounter.id))}
             />
           </View>
           <Button

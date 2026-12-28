@@ -58,7 +58,7 @@ export default function EditEncounterScreen() {
       }
 
       await request(`/encounters/${id}`, { method: "DELETE" });
-      router.dismissTo("/encounters");
+      router.dismissTo("/campaign");
     });
 
   return (

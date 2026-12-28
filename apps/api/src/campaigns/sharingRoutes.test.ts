@@ -46,7 +46,7 @@ describe("joining", () => {
     const response = await join(pip, code);
     await join(lyra, code);
 
-    expect(response.json()).toEqual({ id, name: "Curse of Strahd", dm: "dungeon-master", liveEncounterId: null });
+    expect(response.json()).toEqual({ id, name: "Curse of Strahd", dm: "dungeon-master", liveEncounterId: expect.any(String) });
     expect(await sharing()).toMatchObject({
       joinCode: code,
       members: [{ username: "pip" }, { username: "lyra" }],

@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
-import type { Pool } from "../db";
+import { findOrCreateCampaign, ownsCampaign } from "../campaigns/campaignRepository";
+import { withTransaction, type Pool } from "../db";
 import { HttpError, notFound } from "../errors";
 import type { LiveEncounters } from "../live/liveEncounters";
 import { idParams, maxHpSchema, nameSchema, signedSchema, statSchema } from "../schemas";
@@ -26,22 +27,36 @@ export const characterDetails = z.object({
 const createBody = characterDetails.extend({
   /** The app makes ids itself so it can work offline. Left out, the server makes one. */
   id: z.uuid().optional(),
+  /** Whose party a player character joins. Left out, the user's first campaign. */
+  campaignId: z.uuid().optional(),
   kind: characterKind,
   initiativeBonus: signedSchema.default(0),
 });
+
+const listQuery = z.object({ campaignId: z.uuid().optional() });
 
 const updateBody = characterDetails
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, "Give at least one field to change");
 
 export function characterRoutes(app: App, pool: Pool, live: LiveEncounters) {
-  app.get("/characters", async (request) => ({
-    characters: await listCharacters(pool, getUser(request).id),
+  app.get("/characters", { schema: { querystring: listQuery } }, async (request) => ({
+    characters: await listCharacters(pool, getUser(request).id, request.query.campaignId),
   }));
 
   app.post("/characters", { schema: { body: createBody } }, async (request, reply) => {
-    const { id = randomUUID(), ...values } = request.body;
-    const character = await insertCharacter(pool, getUser(request).id, { id, ...values });
+    const { id = randomUUID(), campaignId, ...values } = request.body;
+    const user = getUser(request);
+
+    const character = await withTransaction(pool, async (client) => {
+      if (campaignId && !(await ownsCampaign(client, user.id, campaignId))) {
+        throw notFound("Campaign");
+      }
+
+      const party =
+        values.kind === "npc" ? null : (campaignId ?? (await findOrCreateCampaign(client, user)));
+      return insertCharacter(client, user.id, { id, ...values }, party);
+    });
 
     if (!character) {
       throw new HttpError(409, "A character with that id already exists");

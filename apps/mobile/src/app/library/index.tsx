@@ -13,18 +13,18 @@ import { characterStats, spokenCharacterStats } from "@/utils/characterStats";
 
 const text = {
   pc: {
-    intro: "Your players' characters. Add them to a fight from the Encounter screen.",
+    intro: "Your players' characters in this campaign. Add them to a fight from the Encounter screen.",
     empty: "No characters yet.",
     add: "Add character",
   },
   npc: {
-    intro: "Monsters and other NPCs. Save each one once, then add as many as you need to a fight.",
+    intro: "Monsters and other NPCs, for all your campaigns. Save each one once, then add as many as you need to a fight.",
     empty: "No NPCs yet.",
     add: "Add NPC",
   },
 } as const satisfies Record<CombatantKind, object>;
 
-/** Everyone the DM has saved: the party and NPCs, ready to add to any encounter. */
+/** The open campaign's party and all the DM's NPCs, ready to add to an encounter. */
 export default function LibraryScreen() {
   const { state } = useRoster();
   const [kind, setKind] = useState<CombatantKind>("pc");
@@ -59,9 +59,9 @@ export default function LibraryScreen() {
         ListFooterComponent={
           <View style={styles.footer}>
             <Button
-              label="Encounters"
+              label="Campaigns"
               variant="secondary"
-              onPress={() => router.push("/encounters")}
+              onPress={() => router.push("/campaigns")}
             />
             <Account />
           </View>

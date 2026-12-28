@@ -57,9 +57,9 @@ function Screens() {
               <Button label="Library" variant="text" onPress={() => router.push("/library")} />
             ) : (
               <Button
-                label="Encounters"
+                label="Campaigns"
                 variant="text"
-                onPress={() => router.push("/encounters")}
+                onPress={() => router.push("/campaigns")}
               />
             ),
           headerRight: () =>
@@ -89,15 +89,7 @@ function Screens() {
         }}
       />
       <Stack.Screen name="combatant/[id]/conditions" options={{ presentation: "modal", title: "Conditions" }} />
-      <Stack.Screen name="encounters" options={{ title: "Encounters" }} />
-      <Stack.Screen
-        name="edit-encounter"
-        options={{
-          presentation: "modal",
-          title: "Edit encounter",
-          headerLeft: () => <CloseModalButton label="Close" />,
-        }}
-      />
+      <Stack.Screen name="campaigns" options={{ title: "Campaigns" }} />
 
       <Stack.Protected guard={!isDm}>
         <Stack.Screen
@@ -111,11 +103,12 @@ function Screens() {
       </Stack.Protected>
 
       <Stack.Protected guard={isDm}>
+        <Stack.Screen name="campaign" options={{ title: "Campaign" }} />
         <Stack.Screen
-          name="share"
+          name="edit-encounter"
           options={{
             presentation: "modal",
-            title: "Invite players",
+            title: "Edit encounter",
             headerLeft: () => <CloseModalButton label="Close" />,
           }}
         />

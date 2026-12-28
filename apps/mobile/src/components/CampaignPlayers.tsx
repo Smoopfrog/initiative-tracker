@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Button } from "@/components/Button";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText } from "@/components/ErrorText";
@@ -11,8 +11,8 @@ interface Sharing {
   members: { id: string; username: string; characterId: string | null }[];
 }
 
-/** For the DM: the join code, and who has joined. */
-export default function ShareScreen() {
+/** For the DM: the open campaign's join code, and who has joined. */
+export function CampaignPlayers() {
   const { campaignId, request } = useSwitcher();
   const { state: roster } = useRoster();
   const { data, error, reload } = useApiData<Sharing>(`/campaigns/${campaignId}/sharing`);
@@ -36,7 +36,10 @@ export default function ShareScreen() {
   };
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <>
+      <Text style={styles.heading} accessibilityRole="header">
+        Players
+      </Text>
       <Text style={styles.text}>
         Players see the turn order and every player character. They can change only their own
         character&apos;s HP, conditions and initiative, and never see a monster&apos;s HP or AC.
@@ -57,7 +60,7 @@ export default function ShareScreen() {
                   {data.joinCode.replace(/(.{4})/, "$1 ")}
                 </Text>
                 <Text style={styles.text}>
-                  Players create an account, tap Encounters, and enter this under “Join a DM&apos;s encounter”.
+                  Players create an account, tap Campaign, then “Switch or join”, and enter this.
                 </Text>
                 <ConfirmButton
                   label="Get a new code"
@@ -70,9 +73,6 @@ export default function ShareScreen() {
             )}
           </View>
 
-          <Text style={styles.heading} accessibilityRole="header">
-            Players
-          </Text>
           {data.members.length === 0 ? <Text style={styles.text}>Nobody has joined yet.</Text> : null}
           {data.members.map((member) => (
             <View key={member.id} style={styles.card}>
@@ -94,13 +94,11 @@ export default function ShareScreen() {
       ) : null}
 
       <ErrorText message={task.error ?? error} />
-    </ScrollView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
   card: {
     gap: spacing.md,
     padding: spacing.lg,

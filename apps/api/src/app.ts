@@ -114,7 +114,7 @@ export function buildApp({
   app.register(async (signedIn) => {
     requireUser(signedIn, pool);
     privateAuthRoutes(signedIn, pool, live);
-    campaignRoutes(signedIn, pool);
+    campaignRoutes(signedIn, pool, live);
     characterRoutes(signedIn, pool, live);
     encounterRoutes(signedIn, pool, live);
     importRoutes(signedIn, pool);
