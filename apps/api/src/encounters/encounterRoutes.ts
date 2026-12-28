@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
+import { ownsCampaign } from "../campaigns/campaignRepository";
 import { ownsCharacter } from "../characters/characterRepository";
 import { withTransaction, type Pool } from "../db";
 import { HttpError, notFound } from "../errors";
@@ -29,6 +30,8 @@ import { toResponse, type EncounterResponse } from "./encounterResponse";
 const createBody = z.object({
   /** As with characters, the app can make its own id. */
   id: z.uuid().optional(),
+  /** Left out, it goes in the user's first campaign. */
+  campaignId: z.uuid().optional(),
   name: nameSchema,
 });
 
@@ -59,7 +62,7 @@ function linkedCharacterId(action: EncounterAction): string | undefined {
 }
 
 export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
-  /** `encounters` are the user's own, `joined` the ones they play in. */
+  /** `encounters` are the user's own, `joined` the live ones they play in. */
   app.get("/encounters", async (request) => {
     const { id } = getUser(request);
     const [encounters, joined] = await Promise.all([
@@ -71,12 +74,23 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
 
   app.post("/encounters", { schema: { body: createBody } }, async (request, reply) => {
     const { id = randomUUID(), name } = request.body;
+    const user = getUser(request);
 
-    if (!(await insertEncounter(pool, getUser(request).id, id, name))) {
+    const campaignId = await withTransaction(pool, async (client) => {
+      const wanted = request.body.campaignId;
+
+      if (wanted && !(await ownsCampaign(client, user.id, wanted))) {
+        throw notFound("Campaign");
+      }
+
+      return insertEncounter(client, user, id, name, wanted);
+    });
+
+    if (!campaignId) {
       throw new HttpError(409, "An encounter with that id already exists");
     }
 
-    const encounter: Encounter = { id, name, version: 1, state: initialEncounterState };
+    const encounter: Encounter = { id, campaignId, name, version: 1, state: initialEncounterState };
     return reply.code(201).send(toResponse(encounter, { role: "dm" }));
   });
 

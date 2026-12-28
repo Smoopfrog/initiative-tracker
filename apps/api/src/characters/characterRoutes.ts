@@ -75,7 +75,7 @@ export function characterRoutes(app: App, pool: Pool, live: LiveEncounters) {
     }
 
     // Whoever played them now plays nobody.
-    live.refreshOwnedBy(getUser(request).id).catch((error) => request.log.error(error));
+    live.refreshOwnedBy(getUser(request).id);
     return reply.code(204).send();
   });
 }

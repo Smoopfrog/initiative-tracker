@@ -3,13 +3,13 @@ import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
 import { withTransaction, type Pool } from "../db";
 import { HttpError, notFound } from "../errors";
-import { findAccess } from "../encounters/access";
 import type { LiveEncounters } from "../live/liveEncounters";
 import { idParams } from "../schemas";
 import { createJoinCode, joinCodeSchema } from "./joinCode";
 import {
   addMember,
   findByJoinCode,
+  findCampaignRole,
   findSharing,
   listPlayableCharacters,
   removeMember,
@@ -26,22 +26,22 @@ const memberParams = idParams.extend({ userId: z.uuid() });
 
 export function sharingRoutes(app: App, pool: Pool, live: LiveEncounters) {
   /** For the DM: the current code and who has joined. */
-  app.get("/encounters/:id/sharing", { schema: { params: idParams } }, async (request) => {
+  app.get("/campaigns/:id/sharing", { schema: { params: idParams } }, async (request) => {
     const sharing = await findSharing(pool, getUser(request).id, request.params.id);
 
     if (!sharing) {
-      throw notFound("Encounter");
+      throw notFound("Campaign");
     }
 
     return sharing;
   });
 
   /** For the DM: makes the first code, or replaces it. People who already joined stay. */
-  app.post("/encounters/:id/join-code", { schema: { params: idParams } }, async (request) => {
+  app.post("/campaigns/:id/join-code", { schema: { params: idParams } }, async (request) => {
     const joinCode = createJoinCode();
 
     if (!(await setJoinCode(pool, getUser(request).id, request.params.id, joinCode))) {
-      throw notFound("Encounter");
+      throw notFound("Campaign");
     }
 
     return { joinCode };
@@ -52,26 +52,26 @@ export function sharingRoutes(app: App, pool: Pool, live: LiveEncounters) {
     const user = getUser(request);
 
     return withTransaction(pool, async (client) => {
-      const encounter = await findByJoinCode(client, request.body.code);
+      const campaign = await findByJoinCode(client, request.body.code);
 
-      if (!encounter) {
+      if (!campaign) {
         throw new HttpError(404, "That code doesn't work. Ask your DM for the current one");
       }
 
-      if (encounter.ownerId === user.id) {
-        throw new HttpError(409, "That's your own encounter");
+      if (campaign.ownerId === user.id) {
+        throw new HttpError(409, "That's your own campaign");
       }
 
-      await addMember(client, encounter.id, user.id);
-      const { id, name, dm } = encounter;
-      return { id, name, dm };
+      await addMember(client, campaign.id, user.id);
+      const { id, name, dm, liveEncounterId } = campaign;
+      return { id, name, dm, liveEncounterId };
     });
   });
 
   /** The characters a player can pick from, and who has been picked. */
-  app.get("/encounters/:id/characters", { schema: { params: idParams } }, async (request) => {
-    if (!(await findAccess(pool, getUser(request).id, request.params.id))) {
-      throw notFound("Encounter");
+  app.get("/campaigns/:id/characters", { schema: { params: idParams } }, async (request) => {
+    if (!(await findCampaignRole(pool, getUser(request).id, request.params.id))) {
+      throw notFound("Campaign");
     }
 
     return { characters: await listPlayableCharacters(pool, request.params.id) };
@@ -79,18 +79,18 @@ export function sharingRoutes(app: App, pool: Pool, live: LiveEncounters) {
 
   /** A player picks who they play, or null to let someone else have them. */
   app.put(
-    "/encounters/:id/my-character",
+    "/campaigns/:id/my-character",
     { schema: { params: idParams, body: playBody } },
     async (request, reply) => {
       const user = getUser(request);
       const { id } = request.params;
-      const access = await findAccess(pool, user.id, id);
+      const role = await findCampaignRole(pool, user.id, id);
 
-      if (!access) {
-        throw notFound("Encounter");
+      if (!role) {
+        throw notFound("Campaign");
       }
 
-      if (access.role === "dm") {
+      if (role === "dm") {
         throw new HttpError(409, "The DM already controls every character");
       }
 
@@ -107,14 +107,14 @@ export function sharingRoutes(app: App, pool: Pool, live: LiveEncounters) {
         throw error;
       }
 
-      void live.refresh(id);
+      live.refreshCampaign(id);
       return reply.code(204).send();
     }
   );
 
   /** The DM removes someone, or a player leaves. */
   app.delete(
-    "/encounters/:id/members/:userId",
+    "/campaigns/:id/members/:userId",
     { schema: { params: memberParams } },
     async (request, reply) => {
       const user = getUser(request);
@@ -131,7 +131,7 @@ export function sharingRoutes(app: App, pool: Pool, live: LiveEncounters) {
       });
 
       // Closes their connection.
-      void live.refresh(id);
+      live.refreshCampaign(id);
       return reply.code(204).send();
     }
   );

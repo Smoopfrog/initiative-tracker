@@ -13,14 +13,14 @@ let pip: TestUser;
 let lyra: TestUser;
 
 const makeCode = async (): Promise<string> =>
-  (await dm.inject({ method: "POST", url: `/encounters/${id}/join-code` })).json().joinCode;
+  (await dm.inject({ method: "POST", url: `/campaigns/${id}/join-code` })).json().joinCode;
 const join = (user: TestUser, code: string) =>
   user.inject({ method: "POST", url: "/join", body: { code } });
 const sharing = async (): Promise<Sharing> =>
-  (await dm.inject(`/encounters/${id}/sharing`)).json();
+  (await dm.inject(`/campaigns/${id}/sharing`)).json();
 const usernames = async () => (await sharing()).members.map((m) => m.username);
 const remove = (user: TestUser, userId: string) =>
-  user.inject({ method: "DELETE", url: `/encounters/${id}/members/${userId}` });
+  user.inject({ method: "DELETE", url: `/campaigns/${id}/members/${userId}` });
 const idOf = async (user: TestUser): Promise<string> => (await user.inject("/auth/me")).json().user.id;
 
 beforeEach(async () => {
@@ -28,7 +28,7 @@ beforeEach(async () => {
   dm = await signUpTestUser(app, "dungeon-master");
   pip = await signUpTestUser(app, "pip");
   lyra = await signUpTestUser(app, "lyra");
-  await dm.inject({ method: "POST", url: "/encounters", body: { id, name: "Ambush" } });
+  await dm.inject({ method: "POST", url: "/campaigns", body: { id, name: "Curse of Strahd" } });
 });
 
 afterAll(async () => {
@@ -46,7 +46,7 @@ describe("joining", () => {
     const response = await join(pip, code);
     await join(lyra, code);
 
-    expect(response.json()).toEqual({ id, name: "Ambush", dm: "dungeon-master" });
+    expect(response.json()).toEqual({ id, name: "Curse of Strahd", dm: "dungeon-master", liveEncounterId: null });
     expect(await sharing()).toMatchObject({
       joinCode: code,
       members: [{ username: "pip" }, { username: "lyra" }],
@@ -130,8 +130,8 @@ describe("leaving", () => {
     await join(lyra, code);
 
     expect((await remove(pip, await idOf(lyra))).statusCode).toBe(404);
-    expect((await pip.inject(`/encounters/${id}/sharing`)).statusCode).toBe(404);
-    const reset = await pip.inject({ method: "POST", url: `/encounters/${id}/join-code` });
+    expect((await pip.inject(`/campaigns/${id}/sharing`)).statusCode).toBe(404);
+    const reset = await pip.inject({ method: "POST", url: `/campaigns/${id}/join-code` });
     expect(reset.statusCode).toBe(404);
     expect(await sharing()).toMatchObject({ joinCode: code, members: [{}, {}] });
   });

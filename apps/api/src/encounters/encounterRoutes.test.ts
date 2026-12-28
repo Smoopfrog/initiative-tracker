@@ -58,6 +58,7 @@ describe("encounters", () => {
   it("starts empty, and refuses the same id twice", async () => {
     expect(await load()).toEqual({
       id,
+      campaignId: expect.any(String),
       name: "Ambush",
       version: 1,
       role: "dm",

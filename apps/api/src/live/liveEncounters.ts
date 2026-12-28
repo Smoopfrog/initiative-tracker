@@ -78,6 +78,18 @@ export function createLiveEncounters(pool: Pool, log: FastifyBaseLogger, heartbe
     sending.delete(encounterId);
   }
 
+  /** Doesn't make the caller wait, so it handles its own errors. */
+  function refreshWhere(column: "p.id" | "p.owner_id", value: string) {
+    pool
+      .query<{ id: string }>(
+        `SELECT e.id FROM encounters e JOIN campaigns p ON p.id = e.campaign_id
+         WHERE ${column} = $1 AND e.id = ANY ($2::uuid[])`,
+        [value, [...connectionsById.keys()]]
+      )
+      .then(({ rows }) => rows.forEach((row) => void refresh(row.id)))
+      .catch((error) => log.error(error));
+  }
+
   async function sendTo(connections: Connection[], encounterId: string) {
     if (connections.length === 0) {
       return;
@@ -168,14 +180,11 @@ export function createLiveEncounters(pool: Pool, log: FastifyBaseLogger, heartbe
       await refresh(encounterId);
     },
 
+    /** Refreshes a campaign's open encounters, after a change to its players. */
+    refreshCampaign: (campaignId: string) => refreshWhere("p.id", campaignId),
+
     /** Refreshes the open encounters of one DM, after a change that could affect any of them. */
-    async refreshOwnedBy(ownerId: string) {
-      const { rows } = await pool.query<{ id: string }>(
-        "SELECT id FROM encounters WHERE owner_id = $1 AND id = ANY ($2::uuid[])",
-        [ownerId, [...connectionsById.keys()]]
-      );
-      await Promise.all(rows.map((row) => refresh(row.id)));
-    },
+    refreshOwnedBy: (ownerId: string) => refreshWhere("p.owner_id", ownerId),
 
     /** Closes the connections of a device that signed out. */
     signOut(token: string) {

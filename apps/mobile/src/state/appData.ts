@@ -25,6 +25,7 @@ type EncounterForRole =
 export type AppData = {
   roster: RosterState;
   encounterId: string;
+  campaignId: string;
   /** The version the server last gave us, to tell which of two states is newer. */
   encounterVersion: number;
 } & EncounterForRole;
@@ -58,13 +59,18 @@ export const encounterChange = (
 ): AppAction => ({ target: "encounter", action, turn: { round, activeCombatantId } });
 
 /** An encounter as the API sends it. */
-export type ApiEncounter = { id: string; version: number } & (
+export type ApiEncounter = { id: string; campaignId: string; version: number } & (
   | { role: "dm"; state: EncounterState }
   | { role: "player"; characterId: string | null; state: PlayerEncounterState }
 );
 
 const combine = (roster: RosterState, encounter: ApiEncounter): AppData => {
-  const common = { roster, encounterId: encounter.id, encounterVersion: encounter.version };
+  const common = {
+    roster,
+    encounterId: encounter.id,
+    campaignId: encounter.campaignId,
+    encounterVersion: encounter.version,
+  };
   return encounter.role === "dm"
     ? { ...common, role: "dm", encounter: encounter.state }
     : {

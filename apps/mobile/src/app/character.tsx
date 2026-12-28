@@ -12,16 +12,16 @@ interface Playable {
 
 /** A player picks who they're playing, from the characters in the DM's library. */
 export default function PickCharacterScreen() {
-  const { encounterId, request } = useSwitcher();
+  const { campaignId, request } = useSwitcher();
   const { data: app } = useEncounter();
-  const { data, error } = useApiData<Playable>(`/encounters/${encounterId}/characters`);
+  const { data, error } = useApiData<Playable>(`/campaigns/${campaignId}/characters`);
   const task = useTask();
   const mine = app.role === "player" ? app.characterId : null;
 
   // The new view of the fight arrives over the live connection.
   const pick = (characterId: string | null) =>
     task.run(async () => {
-      await request(`/encounters/${encounterId}/my-character`, {
+      await request(`/campaigns/${campaignId}/my-character`, {
         method: "PUT",
         body: { characterId },
       });

@@ -39,20 +39,20 @@ const importBody = z.object({
 /** Moves a party and fight saved on a device into an account that's still empty. */
 export function importRoutes(app: App, pool: Pool) {
   app.post("/import", { schema: { body: importBody } }, async (request, reply) => {
-    const ownerId = getUser(request).id;
+    const user = getUser(request);
     const { characters, encounter } = request.body;
     const state = repair(encounter.state, new Set(characters.map((c) => c.id)));
 
     // One transaction: either everything is imported or nothing is.
     await withTransaction(pool, async (client) => {
       for (const character of characters) {
-        if (!(await insertCharacter(client, ownerId, character))) {
+        if (!(await insertCharacter(client, user.id, character))) {
           throw new HttpError(409, "This party has already been imported");
         }
       }
 
       const id = randomUUID();
-      await insertEncounter(client, ownerId, id, encounter.name);
+      await insertEncounter(client, user, id, encounter.name);
       await saveEncounterChanges(client, id, initialEncounterState, state);
     });
 

@@ -9,6 +9,8 @@ import {
 } from "fastify-type-provider-zod";
 import { privateAuthRoutes, publicAuthRoutes } from "./auth/authRoutes";
 import { requireUser } from "./auth/requireUser";
+import { campaignRoutes } from "./campaigns/campaignRoutes";
+import { sharingRoutes } from "./campaigns/sharingRoutes";
 import { characterRoutes } from "./characters/characterRoutes";
 import type { Pool } from "./db";
 import { encounterRoutes } from "./encounters/encounterRoutes";
@@ -16,7 +18,6 @@ import { importRoutes } from "./import/importRoutes";
 import { createLiveEncounters } from "./live/liveEncounters";
 import { liveRoutes } from "./live/liveRoutes";
 import { monsterRoutes } from "./monsters/monsterRoutes";
-import { sharingRoutes } from "./sharing/sharingRoutes";
 
 /** Postgres's code for pointing at a row that doesn't exist, like a deleted character. */
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -113,6 +114,7 @@ export function buildApp({
   app.register(async (signedIn) => {
     requireUser(signedIn, pool);
     privateAuthRoutes(signedIn, pool, live);
+    campaignRoutes(signedIn, pool);
     characterRoutes(signedIn, pool, live);
     encounterRoutes(signedIn, pool, live);
     importRoutes(signedIn, pool);

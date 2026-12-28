@@ -13,12 +13,12 @@ import { useSwitcher } from "@/state/AppDataProvider";
 
 interface EncounterList {
   encounters: { id: string; name: string; combatantCount: number }[];
-  joined: { id: string; name: string; dm: string }[];
+  joined: { id: string; campaignId: string; name: string; dm: string }[];
 }
 
 /** Join an encounter with a code, or switch between the ones this user is in. */
 export default function EncountersScreen() {
-  const { encounterId, request, openEncounter, leaveEncounter } = useSwitcher();
+  const { encounterId, campaignId, request, openEncounter, leaveCampaign } = useSwitcher();
   const { data, error, reload } = useApiData<EncounterList>("/encounters");
   const [code, setCode] = useState("");
   const task = useTask();
@@ -33,18 +33,23 @@ export default function EncountersScreen() {
 
   const join = (codeToSend = code) =>
     task.run(async () => {
-      const { id } = await request<{ id: string }>("/join", {
+      const { liveEncounterId } = await request<{ liveEncounterId: string | null }>("/join", {
         method: "POST",
         body: { code: codeToSend },
       });
-      await open(id);
+
+      if (!liveEncounterId) {
+        throw new Error("You've joined, but your DM has no encounter running yet");
+      }
+
+      await open(liveEncounterId);
     });
 
   const leave = (id: string) =>
     task.run(async () => {
-      await leaveEncounter(id);
+      await leaveCampaign(id);
 
-      if (id === encounterId) {
+      if (id === campaignId) {
         router.dismissTo("/");
       } else {
         await reload();
@@ -85,7 +90,7 @@ export default function EncountersScreen() {
           Playing in
         </Text>
       ) : null}
-      {data?.joined.map(({ id, dm }) => (
+      {data?.joined.map(({ id, campaignId: joinedId, dm }) => (
         <View key={id} style={styles.joined}>
           <ChoiceRow
             title={`${dm}'s encounter`}
@@ -96,7 +101,7 @@ export default function EncountersScreen() {
           <ConfirmButton
             label="Leave"
             confirmLabel="Tap again to leave. You'd need a code to rejoin"
-            onConfirm={() => leave(id)}
+            onConfirm={() => leave(joinedId)}
           />
         </View>
       ))}

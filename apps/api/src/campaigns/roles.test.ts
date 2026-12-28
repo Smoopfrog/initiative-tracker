@@ -8,6 +8,7 @@ import { signUpTestUser, type TestUser } from "../test/testUser";
 const pool = createTestPool();
 const app = buildApp({ pool });
 const id = randomUUID();
+const campaignId = randomUUID();
 const pipId = randomUUID();
 const lyraId = randomUUID();
 let dm: TestUser;
@@ -23,9 +24,9 @@ const act = (user: TestUser, action: EncounterAction) =>
   });
 const open = async (user: TestUser) => (await user.inject(`/encounters/${id}`)).json();
 const pick = (user: TestUser, characterId: string | null) =>
-  user.inject({ method: "PUT", url: `/encounters/${id}/my-character`, body: { characterId } });
+  user.inject({ method: "PUT", url: `/campaigns/${campaignId}/my-character`, body: { characterId } });
 const characters = async (user: TestUser) =>
-  (await user.inject(`/encounters/${id}/characters`)).json().characters;
+  (await user.inject(`/campaigns/${campaignId}/characters`)).json().characters;
 const damage = (target: string): EncounterAction => ({
   type: "applyDamage",
   id: target,
@@ -38,7 +39,8 @@ beforeEach(async () => {
   player = await signUpTestUser(app, "player");
   friend = await signUpTestUser(app, "friend");
   stranger = await signUpTestUser(app, "stranger");
-  await dm.inject({ method: "POST", url: "/encounters", body: { id, name: "Ambush" } });
+  await dm.inject({ method: "POST", url: "/campaigns", body: { id: campaignId, name: "Strahd" } });
+  await dm.inject({ method: "POST", url: "/encounters", body: { id, campaignId, name: "Ambush" } });
 
   for (const [characterId, name] of [
     [pipId, "Pip"],
@@ -56,7 +58,7 @@ beforeEach(async () => {
   }
 
   await act(dm, { type: "addCombatant", combatant: { id: "ogre", name: "Ogre", ac: 11, maxHp: 59 } });
-  const code = await dm.inject({ method: "POST", url: `/encounters/${id}/join-code` });
+  const code = await dm.inject({ method: "POST", url: `/campaigns/${campaignId}/join-code` });
 
   for (const user of [player, friend]) {
     await user.inject({ method: "POST", url: "/join", body: { code: code.json().joinCode } });
@@ -72,7 +74,7 @@ describe("a player's view", () => {
   it("lists the encounters they joined apart from their own", async () => {
     expect((await player.inject("/encounters")).json()).toEqual({
       encounters: [],
-      joined: [{ id, name: "Ambush", dm: "dungeon-master" }],
+      joined: [{ id, campaignId, name: "Ambush", dm: "dungeon-master" }],
     });
     expect((await dm.inject("/encounters")).json()).toMatchObject({
       encounters: [{ id }],
@@ -109,7 +111,7 @@ describe("picking a character", () => {
     ];
     expect(await characters(friend)).toEqual(expected);
     expect(await characters(dm)).toEqual(expected);
-    expect((await dm.inject(`/encounters/${id}/sharing`)).json().members).toMatchObject([
+    expect((await dm.inject(`/campaigns/${campaignId}/sharing`)).json().members).toMatchObject([
       { username: "player", characterId: pipId },
       { username: "friend", characterId: null },
     ]);
@@ -143,7 +145,7 @@ describe("picking a character", () => {
   it("is only for players", async () => {
     expect((await pick(dm, pipId)).statusCode).toBe(409);
     expect((await pick(stranger, pipId)).statusCode).toBe(404);
-    expect((await stranger.inject(`/encounters/${id}/characters`)).statusCode).toBe(404);
+    expect((await stranger.inject(`/campaigns/${campaignId}/characters`)).statusCode).toBe(404);
   });
 
   it("never offers or allows the DM's saved NPCs", async () => {
@@ -173,7 +175,7 @@ describe("picking a character", () => {
     expect(characterId).toBeNull();
     expect(state.combatants.find((c: { id: string }) => c.id === "pip")).not.toHaveProperty("hp");
     expect((await act(player, damage("pip"))).statusCode).toBe(403);
-    expect((await dm.inject(`/encounters/${id}/sharing`)).json().members[0].characterId).toBeNull();
+    expect((await dm.inject(`/campaigns/${campaignId}/sharing`)).json().members[0].characterId).toBeNull();
 
     await act(dm, { type: "updateCombatant", id: "pip", changes: { kind: "pc" } });
 
@@ -232,7 +234,7 @@ describe("what a player can change", () => {
 
     await pick(player, pipId);
     const { user } = (await player.inject("/auth/me")).json();
-    await dm.inject({ method: "DELETE", url: `/encounters/${id}/members/${user.id}` });
+    await dm.inject({ method: "DELETE", url: `/campaigns/${campaignId}/members/${user.id}` });
 
     expect((await act(player, damage("pip"))).statusCode).toBe(404);
     expect((await player.inject(`/encounters/${id}`)).statusCode).toBe(404);

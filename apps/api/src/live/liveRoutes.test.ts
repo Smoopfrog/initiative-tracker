@@ -20,6 +20,7 @@ const HEARTBEAT_MS = 100;
 const pool = createTestPool();
 const app = buildApp({ pool, heartbeatMs: HEARTBEAT_MS, liveSignInMs: 200 });
 const id = randomUUID();
+const campaignId = randomUUID();
 const pipId = randomUUID();
 const sockets: WebSocket[] = [];
 let port: number;
@@ -76,7 +77,7 @@ const damage = (target: string, amount = 1): EncounterAction => ({
 const pick = (characterId: string | null) =>
   player.inject({
     method: "PUT",
-    url: `/encounters/${id}/my-character`,
+    url: `/campaigns/${campaignId}/my-character`,
     body: { characterId },
   });
 const hpOf = (encounter: EncounterResponse | undefined, target: string) => {
@@ -93,7 +94,8 @@ beforeEach(async () => {
   await emptyTables(pool);
   dm = await signUpTestUser(app, "dungeon-master");
   player = await signUpTestUser(app, "player");
-  await dm.inject({ method: "POST", url: "/encounters", body: { id, name: "Ambush" } });
+  await dm.inject({ method: "POST", url: "/campaigns", body: { id: campaignId, name: "Strahd" } });
+  await dm.inject({ method: "POST", url: "/encounters", body: { id, campaignId, name: "Ambush" } });
   await dm.inject({
     method: "POST",
     url: "/characters",
@@ -104,7 +106,7 @@ beforeEach(async () => {
     combatant: { id: "pip", characterId: pipId, name: "Pip", kind: "pc", maxHp: 27 },
   });
   await act(dm, { type: "addCombatant", combatant: { id: "ogre", name: "Ogre", maxHp: 59 } });
-  const code = (await dm.inject({ method: "POST", url: `/encounters/${id}/join-code` })).json();
+  const code = (await dm.inject({ method: "POST", url: `/campaigns/${campaignId}/join-code` })).json();
   await player.inject({ method: "POST", url: "/join", body: { code: code.joinCode } });
 });
 
@@ -233,7 +235,7 @@ describe("losing access", () => {
   it("closes when the DM removes the player, but not for others", async () => {
     const [dmLive, playerLive] = [await watching(dm), await watching(player)];
     const { user } = (await player.inject("/auth/me")).json();
-    await dm.inject({ method: "DELETE", url: `/encounters/${id}/members/${user.id}` });
+    await dm.inject({ method: "DELETE", url: `/campaigns/${campaignId}/members/${user.id}` });
 
     expect(await playerLive.closed).toBe(CloseCode.noAccess);
     await act(dm, damage("ogre"));

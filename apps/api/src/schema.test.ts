@@ -6,6 +6,7 @@ import { createTestPool, emptyTables } from "./test/testDatabase";
 const pool = createTestPool();
 const encounterId = randomUUID();
 const ownerId = randomUUID();
+const campaignId = randomUUID();
 
 const addCombatant = (id: string, { hp = 7, maxHp = 7, characterId = null as string | null } = {}) =>
   pool.query(
@@ -25,9 +26,13 @@ const addCondition = (position: number, name: string, custom: boolean, level: nu
 beforeEach(async () => {
   await emptyTables(pool);
   await pool.query("INSERT INTO users (id, username, password_hash) VALUES ($1, 'dm', 'x')", [ownerId]);
-  await pool.query("INSERT INTO encounters (id, name, owner_id) VALUES ($1, 'Ambush', $2)", [
-    encounterId,
+  await pool.query("INSERT INTO campaigns (id, name, owner_id) VALUES ($1, 'Strahd', $2)", [
+    campaignId,
     ownerId,
+  ]);
+  await pool.query("INSERT INTO encounters (id, name, campaign_id) VALUES ($1, 'Ambush', $2)", [
+    encounterId,
+    campaignId,
   ]);
 });
 
@@ -82,6 +87,25 @@ describe("database constraints", () => {
 
     const { rows } = await pool.query("SELECT id, character_id FROM combatants");
     expect(rows).toEqual([{ id: "pip", character_id: null }]);
+  });
+
+  it("only lets a campaign's own encounter be live, and clears it when that's deleted", async () => {
+    const setLive = "UPDATE campaigns SET live_encounter_id = $1 WHERE id = $2";
+    const other = randomUUID();
+    await pool.query("INSERT INTO campaigns (id, name, owner_id) VALUES ($1, 'Other', $2)", [
+      other,
+      ownerId,
+    ]);
+    await expect(pool.query(setLive, [encounterId, other])).rejects.toThrow(
+      /live_encounter_in_campaign/
+    );
+
+    await pool.query(setLive, [encounterId, campaignId]);
+    await pool.query("DELETE FROM encounters");
+    const { rows } = await pool.query("SELECT live_encounter_id FROM campaigns WHERE id = $1", [
+      campaignId,
+    ]);
+    expect(rows).toEqual([{ live_encounter_id: null }]);
   });
 
   it("deletes an encounter's combatants and conditions with it, even mid-combat", async () => {

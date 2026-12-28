@@ -13,20 +13,20 @@ interface Sharing {
 
 /** For the DM: the join code, and who has joined. */
 export default function ShareScreen() {
-  const { encounterId, request } = useSwitcher();
+  const { campaignId, request } = useSwitcher();
   const { state: roster } = useRoster();
-  const { data, error, reload } = useApiData<Sharing>(`/encounters/${encounterId}/sharing`);
+  const { data, error, reload } = useApiData<Sharing>(`/campaigns/${campaignId}/sharing`);
   const task = useTask();
 
   const newCode = () =>
     task.run(async () => {
-      await request(`/encounters/${encounterId}/join-code`, { method: "POST" });
+      await request(`/campaigns/${campaignId}/join-code`, { method: "POST" });
       await reload();
     });
 
   const remove = (userId: string) =>
     task.run(async () => {
-      await request(`/encounters/${encounterId}/members/${userId}`, { method: "DELETE" });
+      await request(`/campaigns/${campaignId}/members/${userId}`, { method: "DELETE" });
       await reload();
     });
 

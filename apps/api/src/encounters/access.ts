@@ -6,27 +6,32 @@ export type Access =
   | { role: "player"; characterId: string | null };
 
 /**
- * SQL for who an encounter_members row `m` plays: nobody while the DM has that
- * character as an NPC in the fight. The pick itself is kept, so switching the
- * character back to a PC returns it to the same player.
+ * SQL for who a campaign_members row `m` plays in an encounter: nobody while the
+ * DM has that character as an NPC in the fight. The pick itself is kept, so
+ * switching the character back to a PC returns it to the same player.
  */
-export const PLAYED_CHARACTER_ID = `
+export const playedCharacterId = (encounterId: "e.id" | "p.live_encounter_id") => `
   CASE WHEN EXISTS (
     SELECT 1 FROM combatants npc
-    WHERE npc.encounter_id = m.encounter_id AND npc.character_id = m.character_id AND npc.kind = 'npc'
+    WHERE npc.encounter_id = ${encounterId} AND npc.character_id = m.character_id AND npc.kind = 'npc'
   ) THEN NULL ELSE m.character_id END`;
 
-/** What this user is in an encounter: its DM, one of its players, or null for neither. */
+/**
+ * What this user is in an encounter: its DM, one of its players, or null for
+ * neither. Players only have access while it's the campaign's live encounter.
+ */
 export async function findAccess(
   db: Queryable,
   userId: string,
   encounterId: string
 ): Promise<Access | null> {
   const { rows } = await db.query<{ isDm: boolean; characterId: string | null }>(
-    `SELECT e.owner_id = $2 AS "isDm", ${PLAYED_CHARACTER_ID} AS "characterId"
+    `SELECT p.owner_id = $2 AS "isDm", ${playedCharacterId("e.id")} AS "characterId"
      FROM encounters e
-     LEFT JOIN encounter_members m ON m.encounter_id = e.id AND m.user_id = $2
-     WHERE e.id = $1 AND (e.owner_id = $2 OR m.user_id IS NOT NULL)`,
+     JOIN campaigns p ON p.id = e.campaign_id
+     LEFT JOIN campaign_members m ON m.campaign_id = p.id AND m.user_id = $2
+     WHERE e.id = $1
+       AND (p.owner_id = $2 OR (m.user_id IS NOT NULL AND p.live_encounter_id = e.id))`,
     [encounterId, userId]
   );
   return rows[0] ? toAccess(rows[0]) : null;
@@ -38,10 +43,16 @@ export async function findEveryAccess(
   encounterId: string
 ): Promise<Map<string, Access>> {
   const { rows } = await db.query<{ userId: string; isDm: boolean; characterId: string | null }>(
-    `SELECT owner_id AS "userId", true AS "isDm", NULL::uuid AS "characterId"
-     FROM encounters WHERE id = $1
+    `SELECT p.owner_id AS "userId", true AS "isDm", NULL::uuid AS "characterId"
+     FROM encounters e
+     JOIN campaigns p ON p.id = e.campaign_id
+     WHERE e.id = $1
      UNION ALL
-     SELECT m.user_id, false, ${PLAYED_CHARACTER_ID} FROM encounter_members m WHERE m.encounter_id = $1`,
+     SELECT m.user_id, false, ${playedCharacterId("e.id")}
+     FROM encounters e
+     JOIN campaigns p ON p.id = e.campaign_id AND p.live_encounter_id = e.id
+     JOIN campaign_members m ON m.campaign_id = p.id
+     WHERE e.id = $1`,
     [encounterId]
   );
   return new Map(rows.map((row) => [row.userId, toAccess(row)]));

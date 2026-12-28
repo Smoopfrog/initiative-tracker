@@ -6,11 +6,14 @@ import {
   type DndConditionName,
   type EncounterState,
 } from "@initiative/shared";
+import type { User } from "../auth/authRepository";
+import { findOrCreateCampaign } from "../campaigns/campaignRepository";
 import type { Queryable } from "../db";
 import { findAccess, type Access } from "./access";
 
 export interface Encounter {
   id: string;
+  campaignId: string;
   name: string;
   /** Goes up by one with every change. */
   version: number;
@@ -25,6 +28,7 @@ export interface OpenedEncounter {
 
 export interface EncounterSummary {
   id: string;
+  campaignId: string;
   name: string;
   round: number;
   combatantCount: number;
@@ -37,11 +41,12 @@ export async function listEncounters(
   ownerId: string
 ): Promise<EncounterSummary[]> {
   const { rows } = await db.query<EncounterSummary>(
-    `SELECT e.id, e.name, e.round, e.updated_at AS "updatedAt",
+    `SELECT e.id, e.campaign_id AS "campaignId", e.name, e.round, e.updated_at AS "updatedAt",
             count(c.id)::int AS "combatantCount"
      FROM encounters e
+     JOIN campaigns p ON p.id = e.campaign_id
      LEFT JOIN combatants c ON c.encounter_id = e.id
-     WHERE e.owner_id = $1
+     WHERE p.owner_id = $1
      GROUP BY e.id
      ORDER BY e.updated_at DESC, e.id`,
     [ownerId]
@@ -51,21 +56,23 @@ export async function listEncounters(
 
 export interface JoinedEncounter {
   id: string;
+  campaignId: string;
   name: string;
   /** The DM's username. */
   dm: string;
 }
 
-/** Encounters this user plays in. Most recently changed first. */
+/** The live encounter of each campaign this user plays in. Most recently changed first. */
 export async function listJoinedEncounters(
   db: Queryable,
   userId: string
 ): Promise<JoinedEncounter[]> {
   const { rows } = await db.query<JoinedEncounter>(
-    `SELECT e.id, e.name, u.username AS dm
-     FROM encounter_members m
-     JOIN encounters e ON e.id = m.encounter_id
-     JOIN users u ON u.id = e.owner_id
+    `SELECT e.id, p.id AS "campaignId", e.name, u.username AS dm
+     FROM campaign_members m
+     JOIN campaigns p ON p.id = m.campaign_id
+     JOIN encounters e ON e.id = p.live_encounter_id
+     JOIN users u ON u.id = p.owner_id
      WHERE m.user_id = $1
      ORDER BY e.updated_at DESC, e.id`,
     [userId]
@@ -73,18 +80,37 @@ export async function listJoinedEncounters(
   return rows;
 }
 
-/** Returns false if that id is already taken. */
+/**
+ * Adds an empty encounter to a campaign, or to the user's first one if none is
+ * given. Doesn't check that the campaign is theirs. A campaign's only encounter
+ * goes live at once; any other stays hidden from players. Returns the campaign's
+ * id, or null if the encounter's id is already taken. Must run in a transaction.
+ */
 export async function insertEncounter(
   db: Queryable,
-  ownerId: string,
+  user: User,
   id: string,
-  name: string
-): Promise<boolean> {
+  name: string,
+  campaignId?: string
+): Promise<string | null> {
+  const campaign = campaignId ?? (await findOrCreateCampaign(db, user));
   const { rowCount } = await db.query(
-    "INSERT INTO encounters (id, name, owner_id) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING",
-    [id, name, ownerId]
+    "INSERT INTO encounters (id, name, campaign_id) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING",
+    [id, name, campaign]
   );
-  return rowCount === 1;
+
+  if (rowCount === 0) {
+    return null;
+  }
+
+  await db.query(
+    `UPDATE campaigns SET live_encounter_id = $2
+     WHERE id = $1 AND NOT EXISTS (
+       SELECT 1 FROM encounters WHERE campaign_id = $1 AND id <> $2
+     )`,
+    [campaign, id]
+  );
+  return campaign;
 }
 
 export async function deleteEncounter(
@@ -92,10 +118,11 @@ export async function deleteEncounter(
   ownerId: string,
   id: string
 ): Promise<boolean> {
-  const { rowCount } = await db.query("DELETE FROM encounters WHERE id = $1 AND owner_id = $2", [
-    id,
-    ownerId,
-  ]);
+  const { rowCount } = await db.query(
+    `DELETE FROM encounters e USING campaigns p
+     WHERE e.id = $1 AND p.id = e.campaign_id AND p.owner_id = $2`,
+    [id, ownerId]
+  );
   return rowCount === 1;
 }
 
@@ -122,10 +149,18 @@ export async function loadEncounter(
   lock: "SHARE" | "UPDATE"
 ): Promise<OpenedEncounter | null> {
   const encounter = await readEncounter(db, id, lock);
-  // Checked after the lock, which removing a player waits for too. So once they're
-  // removed, none of their changes can still get in.
-  const access = encounter && (await findAccess(db, userId, id));
-  return access ? { encounter, access } : null;
+
+  if (!encounter) {
+    return null;
+  }
+
+  // Removing a player waits for this lock, so once they're removed, none of their
+  // changes can still get in. A separate query, because one that waits for a lock
+  // reads the other tables as they were before the wait. Always locked after the
+  // encounter: the opposite order somewhere else could deadlock.
+  await db.query("SELECT 1 FROM campaigns WHERE id = $1 FOR SHARE", [encounter.campaignId]);
+  const access = await findAccess(db, userId, id);
+  return access && { encounter, access };
 }
 
 /**
@@ -139,12 +174,13 @@ export async function readEncounter(
   lock: "SHARE" | "UPDATE"
 ): Promise<Encounter | null> {
   const encounters = await db.query<{
+    campaignId: string;
     name: string;
     round: number;
     activeCombatantId: string | null;
     version: number;
   }>(
-    `SELECT name, round, active_combatant_id AS "activeCombatantId", version
+    `SELECT campaign_id AS "campaignId", name, round, active_combatant_id AS "activeCombatantId", version
      FROM encounters WHERE id = $1 FOR ${lock}`,
     [id]
   );
@@ -176,6 +212,7 @@ export async function readEncounter(
 
   return {
     id,
+    campaignId: row.campaignId,
     name: row.name,
     version: row.version,
     state: {

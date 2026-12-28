@@ -46,11 +46,13 @@ type AppStore = SyncedStore<AppData, AppAction>;
 const StoreContext = createContext<AppStore | null>(null);
 interface EncounterSwitcher {
   encounterId: string;
+  /** The campaign that encounter is in, which has the players and the join code. */
+  campaignId: string;
   request: ApiRequest;
   /** Opens another encounter. Throws if it can't. */
   openEncounter: (id: string) => Promise<void>;
-  /** Leaves an encounter the user joined. Throws if it can't. */
-  leaveEncounter: (id: string) => Promise<void>;
+  /** Leaves a campaign the user joined. Throws if it can't. */
+  leaveCampaign: (id: string) => Promise<void>;
 }
 
 const SwitcherContext = createContext<EncounterSwitcher | null>(null);
@@ -249,7 +251,7 @@ function ReadyProvider({
   onOpened,
   children,
 }: ReadyProviderProps) {
-  const { encounterId } = initial;
+  const { encounterId, campaignId } = initial;
   const [isLive, setIsLive] = useState(true);
   const signedOut = useEffectEvent(onSignedOut);
   /** Losing access is expected while leaving, so it isn't news then. */
@@ -334,11 +336,11 @@ function ReadyProvider({
     onOpened(data);
   };
 
-  const leaveEncounter = async (id: string) => {
-    isLeaving.current = id === encounterId;
+  const leaveCampaign = async (id: string) => {
+    isLeaving.current = id === campaignId;
 
     try {
-      await request(`/encounters/${id}/members/${userId}`, { method: "DELETE" });
+      await request(`/campaigns/${id}/members/${userId}`, { method: "DELETE" });
     } catch (error) {
       isLeaving.current = false;
       throw error;
@@ -352,7 +354,7 @@ function ReadyProvider({
 
   return (
     <StoreContext value={store}>
-      <SwitcherContext value={{ encounterId, request, openEncounter, leaveEncounter }}>
+      <SwitcherContext value={{ encounterId, campaignId, request, openEncounter, leaveCampaign }}>
         <LiveContext value={isLive}>{children}</LiveContext>
       </SwitcherContext>
     </StoreContext>
