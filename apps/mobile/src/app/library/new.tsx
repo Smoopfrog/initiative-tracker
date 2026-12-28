@@ -7,6 +7,7 @@ import { Button } from "@/components/Button";
 import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { characterKindOptions } from "@/constants/characterKinds";
+import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useRoster } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
@@ -33,7 +34,7 @@ export default function NewCharacterScreen() {
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
+      keyboardDismissMode={dismissKeyboardMode}
       automaticallyAdjustKeyboardInsets
     >
       <SegmentedControl

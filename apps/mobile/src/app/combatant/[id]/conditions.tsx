@@ -6,6 +6,7 @@ import { ConditionRow } from "@/components/ConditionRow";
 import { CustomConditions } from "@/components/CustomConditions";
 import { ExhaustionLevel } from "@/components/ExhaustionLevel";
 import { MissingItem } from "@/components/MissingItem";
+import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useEditableCombatant, useEncounter } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
@@ -37,7 +38,7 @@ export default function ConditionsScreen() {
         data={dndConditions}
         keyExtractor={(condition) => condition.name}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        keyboardDismissMode={dismissKeyboardMode}
         automaticallyAdjustKeyboardInsets
         ListHeaderComponent={
           <CustomConditions

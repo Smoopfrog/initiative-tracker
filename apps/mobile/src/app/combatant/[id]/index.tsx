@@ -8,6 +8,7 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { HpAdjuster } from "@/components/HpAdjuster";
 import { InitiativeSetter } from "@/components/InitiativeSetter";
 import { MissingItem } from "@/components/MissingItem";
+import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useDmEncounter, useEditableCombatant, useEncounter } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
@@ -32,7 +33,7 @@ function EditCombatant({ combatant }: { combatant: Combatant }) {
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
+      keyboardDismissMode={dismissKeyboardMode}
       automaticallyAdjustKeyboardInsets
     >
       <Stack.Screen options={{ title: combatant.name }} />

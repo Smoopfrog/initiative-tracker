@@ -5,6 +5,7 @@ import { Button } from "@/components/Button";
 import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { MissingItem } from "@/components/MissingItem";
+import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useRoster } from "@/state/AppDataProvider";
 import { closeModal } from "@/utils/navigation";
@@ -42,7 +43,7 @@ function EditCharacter({ character }: { character: Character }) {
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
+      keyboardDismissMode={dismissKeyboardMode}
       automaticallyAdjustKeyboardInsets
     >
       <Stack.Screen options={{ title: character.name }} />

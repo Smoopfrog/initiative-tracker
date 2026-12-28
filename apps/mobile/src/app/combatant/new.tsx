@@ -8,6 +8,7 @@ import { CombatantForm, useCombatantForm } from "@/components/CombatantForm";
 import { CreaturePicker, type CreatureCounts } from "@/components/CreaturePicker";
 import { MonsterPicker, monsterToCreature } from "@/components/MonsterPicker";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useMonsters } from "@/hooks/useMonsters";
 import { useDmEncounter, useRoster } from "@/state/AppDataProvider";
@@ -110,7 +111,7 @@ export default function AddToEncounterScreen() {
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+          keyboardDismissMode={dismissKeyboardMode}
           automaticallyAdjustKeyboardInsets
         >
           <CombatantForm form={form} autoFocusName />

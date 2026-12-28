@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { FlatList, Keyboard, StyleSheet, Text, View } from "react-native";
 import type { CharacterDetails } from "@initiative/shared";
 import { Button } from "@/components/Button";
+import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, radius, spacing } from "@/constants/theme";
 import { characterStats } from "@/utils/characterStats";
 
@@ -43,7 +44,7 @@ export function CreaturePicker({
       extraData={counts}
       keyExtractor={(creature) => creature.id}
       keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
+      keyboardDismissMode={dismissKeyboardMode}
       renderItem={({ item }) => (
         <CreatureRow
           creature={item}
