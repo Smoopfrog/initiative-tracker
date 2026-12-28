@@ -1,4 +1,5 @@
 import { FlatList, StyleSheet, Text, View } from "react-native";
+import { randomUUID } from "expo-crypto";
 import { router } from "expo-router";
 import { isPlayedBy, type EncounterState, type PlayerEncounterState } from "@initiative/shared";
 import { Button } from "@/components/Button";
@@ -9,8 +10,8 @@ import { PlayerTurnBar } from "@/components/PlayerTurnBar";
 import { SyncBanner } from "@/components/SyncBanner";
 import { TurnControls } from "@/components/TurnControls";
 import { colors, spacing } from "@/constants/theme";
-import { demoEncounterActions } from "@/state/demoEncounter";
-import { useDmEncounter, useEncounter } from "@/state/AppDataProvider";
+import { createDemo } from "@/state/demoEncounter";
+import { useDmEncounter, useEncounter, useRoster } from "@/state/AppDataProvider";
 
 const openCombatant = (id: string) =>
   router.push({ pathname: "/combatant/[id]", params: { id } });
@@ -32,6 +33,13 @@ export default function EncounterScreen() {
 
 function DmEncounter({ state }: { state: EncounterState }) {
   const { dispatch } = useDmEncounter();
+  const { state: library, dispatch: dispatchToLibrary } = useRoster();
+
+  const loadDemo = () => {
+    const demo = createDemo(library.characters, randomUUID);
+    demo.roster.forEach(dispatchToLibrary);
+    demo.encounter.forEach(dispatch);
+  };
 
   return (
     <>
@@ -64,7 +72,7 @@ function DmEncounter({ state }: { state: EncounterState }) {
             <Button
               label="Load demo encounter"
               variant="secondary"
-              onPress={() => demoEncounterActions.forEach(dispatch)}
+              onPress={loadDemo}
             />
           </View>
         }
