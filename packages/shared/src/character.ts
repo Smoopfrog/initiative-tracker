@@ -130,11 +130,11 @@ export function partyNotInEncounter(
 }
 
 /**
- * One combatant per id for a saved NPC, each at full HP with its own initiative
+ * One combatant per id for a saved NPC or a monster, each at full HP with its own initiative
  * roll. They aren't linked back: once added, each goblin is on its own.
  */
 export function combatantsFromNpc(
-  npc: Character,
+  npc: CharacterDetails,
   ids: readonly string[],
   combatants: readonly Pick<Combatant, "name">[],
   random: RandomSource = Math.random

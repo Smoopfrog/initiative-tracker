@@ -1,10 +1,15 @@
+import type { Monster } from "@initiative/shared";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { buildApp } from "../app";
 import { createTestPool, emptyTables } from "../test/testDatabase";
+import { signUpTestUser } from "../test/testUser";
 import { loadMonsters } from "./loadMonsters";
-import { monsterFileSchema, readMonsterFile, type Monster } from "./monsterFile";
+import { monsterFileSchema, readMonsterFile } from "./monsterFile";
+import { listMonsters } from "./monsterRepository";
 import { fetchMonsters } from "./open5e";
 
 const pool = createTestPool();
+const app = buildApp({ pool });
 
 const ogre: Monster = {
   key: "srd-2024_ogre",
@@ -27,17 +32,13 @@ const rat: Monster = {
   initiativeBonus: 0,
 };
 
-const savedMonsters = async () =>
-  (
-    await pool.query<Monster>(
-      `SELECT key, name, size, type, challenge_rating AS "challengeRating", ac,
-              max_hp AS "maxHp", initiative_bonus AS "initiativeBonus"
-       FROM monsters ORDER BY key`
-    )
-  ).rows;
+const savedMonsters = () => listMonsters(pool);
 
 beforeEach(() => emptyTables(pool));
-afterAll(() => pool.end());
+afterAll(async () => {
+  await app.close();
+  await pool.end();
+});
 
 describe("loadMonsters", () => {
   it("loads the file in the repo, with nothing lost or changed", async () => {
@@ -64,6 +65,16 @@ describe("loadMonsters", () => {
     await loadMonsters(pool, [ogre]);
     await expect(loadMonsters(pool, [rat, { ...ogre, maxHp: 0 }])).rejects.toThrow(/max_hp/);
     expect(await savedMonsters()).toEqual([ogre]);
+  });
+});
+
+describe("GET /monsters", () => {
+  it("lists every monster by name, for anyone signed in", async () => {
+    await loadMonsters(pool, [rat, ogre]);
+    const user = await signUpTestUser(app, "dungeon-master");
+
+    expect((await user.inject("/monsters")).json()).toEqual({ monsters: [ogre, rat] });
+    expect((await app.inject("/monsters")).statusCode).toBe(401);
   });
 });
 

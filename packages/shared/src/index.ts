@@ -84,6 +84,12 @@ export {
   type RosterState,
 } from "./character";
 export {
+  formatChallengeRating,
+  searchMonsters,
+  SRD_ATTRIBUTION,
+  type Monster,
+} from "./monster";
+export {
   ROSTER_FORMAT_VERSION,
   deserializeRoster,
   parseSavedRoster,

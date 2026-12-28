@@ -1,5 +1,6 @@
+import type { Monster } from "@initiative/shared";
 import { z } from "zod";
-import { monsterSchema, type Monster } from "./monsterFile";
+import { monsterSchema } from "./monsterFile";
 
 const FIELDS = "key,name,size,type,challenge_rating,armor_class,hit_points,initiative_bonus";
 const FIRST_PAGE = `https://api.open5e.com/v2/creatures/?document__key=srd-2024&limit=100&fields=${FIELDS}`;

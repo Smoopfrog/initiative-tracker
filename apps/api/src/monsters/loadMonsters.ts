@@ -1,5 +1,5 @@
+import type { Monster } from "@initiative/shared";
 import { withTransaction, type Pool } from "../db";
-import type { Monster } from "./monsterFile";
 
 /**
  * Makes the monsters table match the list: adds, updates and removes as needed.

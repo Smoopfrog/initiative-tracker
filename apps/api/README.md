@@ -53,6 +53,7 @@ Settings are environment variables, all optional:
 | `GET /encounters/:id/characters` | The DM's player characters and who plays each one |
 | `PUT /encounters/:id/my-character` | A player picks who they play: `{ "characterId": "…" }`, or `null` for nobody |
 | `DELETE /encounters/:id/members/:userId` | The DM removes a player, or a player leaves |
+| `GET /monsters` | Every monster in the free 2024 rules, sorted by name |
 | `POST /import` | Move a party and fight saved on a device into the account |
 
 Everything except health, sign-up and sign-in needs an `Authorization: Bearer <token>` header.
@@ -120,6 +121,7 @@ The SRD's license (CC BY 4.0) requires credit, which is the `attribution` text i
 - **Removing a player also resets the join code**, because they still know the old one. Joining locks the encounter while it checks the code, so nobody can slip back in while they are being removed.
 - **Join codes are random, not chosen**, and there are about 850 billion of them, so guessing one is hopeless. They skip letters that look alike, such as O and 0.
 - **Monsters are copied, not fetched live.** Their stats rarely change, and a fight shouldn't depend on another site being up. The copy can go out of date, so there's a command to refresh it. Keeping it in the repo means a new setup doesn't need Open5e, and changes can be reviewed.
+- **The app searches the monsters, not the API.** The list is about 50 KB and rarely changes, so sending it once makes every search instant. With thousands of long entries, the API would search and send a page at a time.
 - **Plain SQL, no ORM.** There are few queries, and locking and constraints are easier to see in SQL.
 
 ## Not handled yet

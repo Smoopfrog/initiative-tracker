@@ -15,6 +15,7 @@ import { encounterRoutes } from "./encounters/encounterRoutes";
 import { importRoutes } from "./import/importRoutes";
 import { createLiveEncounters } from "./live/liveEncounters";
 import { liveRoutes } from "./live/liveRoutes";
+import { monsterRoutes } from "./monsters/monsterRoutes";
 import { sharingRoutes } from "./sharing/sharingRoutes";
 
 /** Postgres's code for pointing at a row that doesn't exist, like a deleted character. */
@@ -115,6 +116,7 @@ export function buildApp({
     characterRoutes(signedIn, pool, live);
     encounterRoutes(signedIn, pool, live);
     importRoutes(signedIn, pool);
+    monsterRoutes(signedIn, pool);
     sharingRoutes(signedIn, pool, live);
   });
 

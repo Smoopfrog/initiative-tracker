@@ -1,11 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import type { Monster } from "@initiative/shared";
 import { z } from "zod";
 import { maxHpSchema, nameSchema, signedSchema, statSchema } from "../schemas";
 
 export const MONSTER_FILE = fileURLToPath(new URL("../../data/monsters.json", import.meta.url));
 
-export const monsterSchema = z.object({
+export const monsterSchema: z.ZodType<Monster> = z.object({
   /** Open5e's id, which stays the same between downloads. */
   key: z.string().min(1),
   name: nameSchema,
@@ -16,9 +17,6 @@ export const monsterSchema = z.object({
   maxHp: maxHpSchema,
   initiativeBonus: signedSchema,
 });
-
-/** A monster from the rulebook, as opposed to an NPC a DM saved. */
-export type Monster = z.infer<typeof monsterSchema>;
 
 export const monsterFileSchema = z.object({
   attribution: z.string().min(1),
