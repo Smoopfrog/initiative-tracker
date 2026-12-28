@@ -158,6 +158,29 @@ describe("picking a character", () => {
     expect((await pick(player, goblinId)).statusCode).toBe(404);
   });
 
+  it("isn't possible for a character the DM has as an NPC in the fight", async () => {
+    await act(dm, { type: "updateCombatant", id: "pip", changes: { kind: "npc" } });
+
+    expect(await characters(player)).toEqual([{ id: lyraId, name: "Lyra", player: null }]);
+    expect((await pick(player, pipId)).statusCode).toBe(404);
+  });
+
+  it("is suspended while the DM has their character as an NPC, and comes back after", async () => {
+    await pick(player, pipId);
+    await act(dm, { type: "updateCombatant", id: "pip", changes: { kind: "npc" } });
+
+    const { characterId, state } = await open(player);
+    expect(characterId).toBeNull();
+    expect(state.combatants.find((c: { id: string }) => c.id === "pip")).not.toHaveProperty("hp");
+    expect((await act(player, damage("pip"))).statusCode).toBe(403);
+    expect((await dm.inject(`/encounters/${id}/sharing`)).json().members[0].characterId).toBeNull();
+
+    await act(dm, { type: "updateCombatant", id: "pip", changes: { kind: "pc" } });
+
+    expect((await open(player)).characterId).toBe(pipId);
+    expect((await act(player, damage("pip"))).statusCode).toBe(200);
+  });
+
   it("is cleared when the DM deletes the character", async () => {
     await pick(player, pipId);
     await dm.inject({ method: "DELETE", url: `/characters/${pipId}` });

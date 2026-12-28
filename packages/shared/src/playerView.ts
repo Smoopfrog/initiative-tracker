@@ -19,22 +19,22 @@ export interface PlayerEncounterState extends Omit<EncounterState, "combatants">
   combatants: VisibleCombatant[];
 }
 
-/** Whether this is the character with that id. Also tells TypeScript its numbers are there. */
+/**
+ * Whether this is the character with that id. Never true for an NPC, even one
+ * that was a player's before. Also tells TypeScript its numbers are there.
+ */
 export const isPlayedBy = (
   combatant: VisibleCombatant,
   characterId: string | null
 ): combatant is Combatant =>
-  !combatant.hidden && characterId !== null && combatant.characterId === characterId;
+  combatant.kind === "pc" && characterId !== null && combatant.characterId === characterId;
 
-/** The encounter as a player may see it. `characterId` is the character they play, if any. */
-export function toPlayerView(
-  state: EncounterState,
-  characterId: string | null
-): PlayerEncounterState {
+/** The encounter as a player may see it: player characters in full, and only the outline of NPCs. */
+export function toPlayerView(state: EncounterState): PlayerEncounterState {
   return {
     ...state,
     combatants: state.combatants.map((combatant) =>
-      combatant.kind === "pc" || isPlayedBy(combatant, characterId) ? combatant : hide(combatant)
+      combatant.kind === "pc" ? combatant : hide(combatant)
     ),
   };
 }

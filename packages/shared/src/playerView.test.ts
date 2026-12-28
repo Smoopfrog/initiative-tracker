@@ -27,7 +27,7 @@ const state = build(
 
 describe("toPlayerView", () => {
   it("shows player characters in full, and only the outline of a monster", () => {
-    const view = toPlayerView(state, "c-pip");
+    const view = toPlayerView(state);
 
     expect(view).toMatchObject({ round: 1, activeCombatantId: "pip" });
     expect(view.combatants.slice(0, 3)).toEqual(state.combatants.slice(0, 3));
@@ -44,17 +44,19 @@ describe("toPlayerView", () => {
 
   it("doesn't change the DM's state", () => {
     const before = structuredClone(state);
-    toPlayerView(state, null);
+    toPlayerView(state);
     expect(state).toEqual(before);
   });
 
-  it("shows a player their own character even if the DM marked it as an NPC", () => {
-    const turned = build(
-      { type: "addCombatant", combatant: { id: "pip", characterId: "c-pip", name: "Pip" } }
-    );
+  it("hides a player's own character while the DM has it as an NPC", () => {
+    const turned = encounterReducer(state, {
+      type: "updateCombatant",
+      id: "pip",
+      changes: { kind: "npc" },
+    });
 
-    expect(toPlayerView(turned, "c-pip").combatants[0]).toHaveProperty("hp");
-    expect(toPlayerView(turned, "c-lyra").combatants[0]).not.toHaveProperty("hp");
+    expect(toPlayerView(turned).combatants[0]).not.toHaveProperty("hp");
+    expect(canPlayerDo(turned, { type: "heal", id: "pip", amount: 5 }, "c-pip")).toBe(false);
   });
 });
 
@@ -84,7 +86,7 @@ describe("canPlayerDo", () => {
 });
 
 describe("playerReducer", () => {
-  const view = toPlayerView(state, "c-pip");
+  const view = toPlayerView(state);
 
   it.each<EncounterAction>([
     { type: "applyDamage", id: "pip", amount: 5 },
@@ -92,7 +94,7 @@ describe("playerReducer", () => {
     { type: "addCondition", id: "pip", condition: { name: "Prone" } },
   ])("shows what the DM's phone and the server will: $type", (action) => {
     expect(playerReducer(view, action, "c-pip")).toEqual(
-      toPlayerView(encounterReducer(state, action), "c-pip")
+      toPlayerView(encounterReducer(state, action))
     );
   });
 

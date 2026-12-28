@@ -85,7 +85,7 @@ The DM's library holds the party and any NPCs, saved between fights. **Add party
 
 1. **The DM** saves the players' characters under **Library**, adds them to the encounter, then taps **Share with players** for a join code.
 2. **Each player** creates an account, taps **Library**, then **Join or switch encounter**, and enters the code.
-3. They pick their character. Only characters saved in the DM's library can be picked, never the NPCs.
+3. They pick their character. Only characters saved in the DM's library can be picked, never the NPCs. If the DM switches one to an NPC in the fight, nobody can play them until they're switched back.
 
 Players follow the turn order and change their own character's HP and conditions. Monsters show only as healthy, bloodied or down. The API enforces this and never sends the numbers; the app only hides buttons that wouldn't work. The app reopens the encounter that was open last. On a new device, someone who only plays gets the one they joined.
 

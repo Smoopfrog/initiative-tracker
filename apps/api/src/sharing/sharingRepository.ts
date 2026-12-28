@@ -1,4 +1,5 @@
 import type { Queryable } from "../db";
+import { PLAYED_CHARACTER_ID } from "../encounters/access";
 
 export interface Member {
   id: string;
@@ -30,7 +31,7 @@ export async function findSharing(
   }
 
   const members = await db.query<Member>(
-    `SELECT u.id, u.username, m.character_id AS "characterId", m.joined_at AS "joinedAt"
+    `SELECT u.id, u.username, ${PLAYED_CHARACTER_ID} AS "characterId", m.joined_at AS "joinedAt"
      FROM encounter_members m
      JOIN users u ON u.id = m.user_id
      WHERE m.encounter_id = $1
@@ -104,6 +105,16 @@ export async function removeMember(
   return rowCount === 1;
 }
 
+/**
+ * SQL for whether character `c` can be played in encounter `e`: a player
+ * character in the DM's library that isn't an NPC in the fight.
+ */
+const IS_PLAYABLE = `
+  c.owner_id = e.owner_id AND c.kind = 'pc' AND NOT EXISTS (
+    SELECT 1 FROM combatants npc
+    WHERE npc.encounter_id = e.id AND npc.character_id = c.id AND npc.kind = 'npc'
+  )`;
+
 export interface PlayableCharacter {
   id: string;
   name: string;
@@ -111,7 +122,7 @@ export interface PlayableCharacter {
   player: string | null;
 }
 
-/** The DM's player characters, for players to pick from. Sorted by name. */
+/** The characters players can pick from. Sorted by name. */
 export async function listPlayableCharacters(
   db: Queryable,
   encounterId: string
@@ -119,7 +130,7 @@ export async function listPlayableCharacters(
   const { rows } = await db.query<PlayableCharacter>(
     `SELECT c.id, c.name, u.username AS player
      FROM encounters e
-     JOIN characters c ON c.owner_id = e.owner_id AND c.kind = 'pc'
+     JOIN characters c ON ${IS_PLAYABLE}
      LEFT JOIN encounter_members m ON m.encounter_id = e.id AND m.character_id = c.id
      LEFT JOIN users u ON u.id = m.user_id
      WHERE e.id = $1
@@ -131,7 +142,7 @@ export async function listPlayableCharacters(
 
 /**
  * Sets who a player plays, or null for nobody. Returns false if the character
- * isn't one of the DM's player characters. Throws a unique violation if someone else plays it.
+ * can't be played. Throws a unique violation if someone else plays it.
  */
 export async function setPlayedCharacter(
   db: Queryable,
@@ -143,8 +154,8 @@ export async function setPlayedCharacter(
     `UPDATE encounter_members m SET character_id = $3
      WHERE m.encounter_id = $1 AND m.user_id = $2
        AND ($3::uuid IS NULL OR EXISTS (
-         SELECT 1 FROM encounters e JOIN characters c ON c.owner_id = e.owner_id
-         WHERE e.id = $1 AND c.id = $3 AND c.kind = 'pc'
+         SELECT 1 FROM encounters e JOIN characters c ON ${IS_PLAYABLE}
+         WHERE e.id = $1 AND c.id = $3
        ))`,
     [encounterId, userId, characterId]
   );

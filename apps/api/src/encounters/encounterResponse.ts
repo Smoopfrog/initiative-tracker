@@ -12,5 +12,5 @@ export type EncounterResponse = Omit<Encounter, "state"> &
 export function toResponse(encounter: Encounter, access: Access): EncounterResponse {
   return access.role === "dm"
     ? { ...encounter, ...access }
-    : { ...encounter, ...access, state: toPlayerView(encounter.state, access.characterId) };
+    : { ...encounter, ...access, state: toPlayerView(encounter.state) };
 }
