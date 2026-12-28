@@ -12,6 +12,7 @@ import {
 } from "react";
 import { ActivityIndicator, AppState } from "react-native";
 import { randomUUID } from "expo-crypto";
+import { router } from "expo-router";
 import { isPlayedBy, type Combatant, type EncounterAction, type RosterAction } from "@initiative/shared";
 import { ApiError } from "@/api/errors";
 import { API_URL } from "@/api/apiUrl";
@@ -38,6 +39,7 @@ import {
   importDeviceData,
   isEmpty,
   loadAppData,
+  loadLiveEncounter,
   type ApiRequest,
 } from "./appRemote";
 
@@ -67,24 +69,31 @@ const NOT_LIVE_AFTER_MS = 5_000;
 type Phase =
   | { name: "loading" }
   | { name: "failed"; message: string }
-  /** The DM moved on to another encounter, deleted this one, or removed this user. */
+  /** The DM removed this user from the campaign. */
   | { name: "noAccess" }
   /** An empty account on a device with data from before accounts existed. */
   | { name: "offerImport"; deviceData: DeviceData; data: AppData; error?: string }
-  | { name: "ready"; data: AppData };
+  /** `openId` is new each time an encounter is opened, even if it's the same one again. */
+  | { name: "ready"; data: AppData; openId: string };
+
+const ready = (data: AppData): Phase => ({ name: "ready", data, openId: randomUUID() });
 
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong";
 
-/** The encounter that was open last, if there is one and it's still there. */
+/**
+ * The encounter that was open last. If it's gone or hidden now, the one that
+ * campaign's players see instead.
+ */
 async function loadLastOpened(request: ApiRequest, userId: string): Promise<AppData> {
-  const lastId = await loadLastEncounter(userId).catch(() => null);
+  const last = await loadLastEncounter(userId).catch(() => null);
 
   try {
-    return await loadAppData(request, lastId ?? undefined);
+    return await loadAppData(request, last?.encounterId ?? undefined);
   } catch (error) {
-    if (lastId && error instanceof ApiError && error.status === 404) {
-      return loadAppData(request);
+    if (last?.encounterId && error instanceof ApiError && error.status === 404) {
+      const live = last.campaignId && (await loadLiveEncounter(request, last.campaignId));
+      return live || loadAppData(request);
     }
 
     throw error;
@@ -95,7 +104,7 @@ async function loadPhase(request: ApiRequest, userId: string): Promise<Phase> {
   try {
     const data = await loadLastOpened(request, userId);
     const deviceData = isEmpty(data) ? await loadDeviceData() : null;
-    return deviceData ? { name: "offerImport", deviceData, data } : { name: "ready", data };
+    return deviceData ? { name: "offerImport", deviceData, data } : ready(data);
   } catch (error) {
     return { name: "failed", message: messageOf(error) };
   }
@@ -136,15 +145,16 @@ export function AppDataProvider({ session, children }: { session: Session; child
     };
   }, [request, userId]);
 
-  const openId = phase.name === "ready" ? phase.data.encounterId : null;
+  const openEncounterId = phase.name === "ready" ? phase.data.encounterId : null;
+  const openCampaignId = phase.name === "ready" ? phase.data.campaignId : null;
 
   useEffect(() => {
-    if (openId) {
-      saveLastEncounter(userId, openId).catch((error: unknown) =>
+    if (openEncounterId && openCampaignId) {
+      saveLastEncounter(userId, openEncounterId, openCampaignId).catch((error: unknown) =>
         console.warn("Couldn't remember which encounter was open.", error)
       );
     }
-  }, [userId, openId]);
+  }, [userId, openEncounterId, openCampaignId]);
 
   const reload = async () => {
     setPhase({ name: "loading" });
@@ -173,8 +183,8 @@ export function AppDataProvider({ session, children }: { session: Session; child
     case "noAccess":
       return (
         <CenteredMessage
-          title="That encounter is closed"
-          text="Your DM may have moved on to another one. If you don't see it next, ask them for the current join code."
+          title="You're no longer in that campaign"
+          text="The DM removed you from it. To join again, ask for the current code."
         >
           <Button label="Continue" onPress={reload} />
         </CenteredMessage>
@@ -204,7 +214,7 @@ export function AppDataProvider({ session, children }: { session: Session; child
           <Button
             label="Not now"
             variant="text"
-            onPress={() => setPhase({ name: "ready", data })}
+            onPress={() => setPhase(ready(data))}
           />
         </CenteredMessage>
       );
@@ -214,14 +224,15 @@ export function AppDataProvider({ session, children }: { session: Session; child
       return (
         <ReadyProvider
           // Each encounter gets its own store and connection.
-          key={phase.data.encounterId}
+          key={phase.openId}
           initial={phase.data}
           request={request}
           userId={userId}
           token={session.token}
           onSignedOut={dropSession}
           onNoAccess={() => setPhase({ name: "noAccess" })}
-          onOpened={(data) => setPhase({ name: "ready", data })}
+          onFailed={(message) => setPhase({ name: "failed", message })}
+          onOpened={(data) => setPhase(ready(data))}
         >
           {children}
         </ReadyProvider>
@@ -237,8 +248,9 @@ interface ReadyProviderProps {
   userId: string;
   token: string;
   onSignedOut: () => void;
-  /** The DM moved on to another encounter, deleted this one, or removed this user. */
+  /** The DM removed this user from the campaign. */
   onNoAccess: () => void;
+  onFailed: (message: string) => void;
   onOpened: (data: AppData) => void;
   children: ReactNode;
 }
@@ -250,6 +262,7 @@ function ReadyProvider({
   token,
   onSignedOut,
   onNoAccess,
+  onFailed,
   onOpened,
   children,
 }: ReadyProviderProps) {
@@ -258,9 +271,34 @@ function ReadyProvider({
   const signedOut = useEffectEvent(onSignedOut);
   /** Losing access is expected while leaving, so it isn't news then. */
   const isLeaving = useRef(false);
-  const noAccess = useEffectEvent(() => {
-    if (!isLeaving.current) {
-      onNoAccess();
+  /** False once something else is open, so a slow answer can't replace it. */
+  const isOpen = useRef(true);
+  /** Usually because the DM showed players another encounter, so go there too. */
+  const followDm = useEffectEvent(async () => {
+    const isStillHere = () => isOpen.current && !isLeaving.current;
+
+    if (!isStillHere()) {
+      return;
+    }
+
+    try {
+      const data = await loadLiveEncounter(request, campaignId);
+
+      if (!isStillHere()) {
+        return;
+      }
+
+      if (data) {
+        onOpened(data);
+        // Screens like a combatant's belong to the encounter that closed.
+        router.dismissTo("/");
+      } else {
+        onNoAccess();
+      }
+    } catch (error) {
+      if (isStillHere()) {
+        onFailed(messageOf(error));
+      }
     }
   });
   const [store] = useState(() =>
@@ -297,9 +335,10 @@ function ReadyProvider({
         }
       },
       onSignedOut: () => signedOut(),
-      onNoAccess: () => noAccess(),
+      onNoAccess: () => void followDm(),
     });
 
+    isOpen.current = true;
     store.start();
     warnLater();
     live.start();
@@ -317,6 +356,7 @@ function ReadyProvider({
     });
 
     return () => {
+      isOpen.current = false;
       subscription.remove();
       live.stop();
       clearTimeout(notLiveTimer);

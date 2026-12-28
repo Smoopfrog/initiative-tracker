@@ -57,6 +57,39 @@ export async function loadAppData(request: ApiRequest, encounterId?: string): Pr
   return toAppData(characters, encounter);
 }
 
+interface CampaignList {
+  campaigns: { id: string; liveEncounterId: string | null }[];
+  joined: { id: string; liveEncounterId: string | null }[];
+}
+
+/**
+ * Loads whichever encounter a campaign's players see now. Null if this user isn't
+ * in the campaign anymore.
+ */
+export async function loadLiveEncounter(
+  request: ApiRequest,
+  campaignId: string,
+  triesLeft = 3
+): Promise<AppData | null> {
+  const { campaigns, joined } = await request<CampaignList>("/campaigns");
+  const campaign = [...campaigns, ...joined].find((c) => c.id === campaignId);
+
+  if (!campaign?.liveEncounterId) {
+    return null;
+  }
+
+  try {
+    return await loadAppData(request, campaign.liveEncounterId);
+  } catch (error) {
+    // The DM moved on again between the two requests, so ask again.
+    if (triesLeft > 1 && error instanceof ApiError && error.status === 404) {
+      return loadLiveEncounter(request, campaignId, triesLeft - 1);
+    }
+
+    throw error;
+  }
+}
+
 /** Whether there's nothing in the account yet, so importing can't clash with anything. */
 export const isEmpty = (data: AppData) =>
   data.roster.characters.length === 0 && data.encounter.combatants.length === 0;

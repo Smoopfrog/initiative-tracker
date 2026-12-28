@@ -70,7 +70,7 @@ Connect to `ws://localhost:3000/encounters/:id/live` and send `{ "type": "signIn
 - `{ "type": "encounter", "encounter": { … } }`: the same thing `GET /encounters/:id` returns, on connecting and after every change.
 - `{ "type": "ping" }` every 25 seconds. A client that hears nothing for longer has lost its connection.
 
-It closes with 4401 (sign in again), 4404 (the encounter is gone, the DM moved on to another one, or you were removed), 4408 (no sign-in message came in time) or 1011 (a server problem). For the last two, reconnect.
+It closes with 4401 (sign in again), 4404 (the encounter is gone, the DM moved on to another one, or you were removed), 4408 (no sign-in message came in time) or 1011 (a server problem). For the last two, reconnect. After 4404, `GET /campaigns` says which encounter to open instead, if any.
 
 ## Database
 

@@ -2,7 +2,7 @@ import { initialEncounterState, type Character } from "@initiative/shared";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/errors";
 import { encounterChange, toAppData, withEncounter } from "./appData";
-import { createAppRemote, loadAppData, type ApiRequest } from "./appRemote";
+import { createAppRemote, loadAppData, loadLiveEncounter, type ApiRequest } from "./appRemote";
 
 const data = toAppData([], {
   id: "e1",
@@ -118,5 +118,38 @@ describe("createAppRemote", () => {
     );
 
     expect(after.roster.characters).toEqual([]);
+  });
+});
+
+describe("loadLiveEncounter", () => {
+  /** A campaign whose DM moves on each time it's asked about. Only the last encounter can be opened. */
+  const movingThrough = (liveIds: (string | null)[]) => {
+    let asked = 0;
+    return vi.fn(async (path: string) => {
+      if (path === "/campaigns") {
+        const liveEncounterId = liveIds[Math.min(asked, liveIds.length - 1)];
+        asked += 1;
+        return { campaigns: [], joined: [{ id: "c1", liveEncounterId }] };
+      }
+
+      if (path === "/characters") return { characters: [] };
+      if (path !== `/encounters/${liveIds.at(-1)}`) throw new ApiError(404, "Not found");
+      return { ...answer, id: liveIds.at(-1) };
+    }) as ApiRequest;
+  };
+
+  it("opens the one players see now", async () => {
+    expect(await loadLiveEncounter(movingThrough(["e2"]), "c1")).toMatchObject({ encounterId: "e2" });
+  });
+
+  it("keeps up when the DM moves on again meanwhile, but not forever", async () => {
+    expect(await loadLiveEncounter(movingThrough(["e2", "e3"]), "c1")).toMatchObject({
+      encounterId: "e3",
+    });
+    await expect(loadLiveEncounter(movingThrough(["2", "3", "4", "5"]), "c1")).rejects.toThrow();
+  });
+
+  it("finds nothing after the DM removed them", async () => {
+    expect(await loadLiveEncounter(movingThrough(["e2"]), "another campaign")).toBeNull();
   });
 });

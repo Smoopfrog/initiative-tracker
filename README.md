@@ -89,6 +89,8 @@ The DM's library holds the party and any NPCs, saved between fights. **Add party
 
 The DM can prepare any number of fights under **Encounters**. Players only see one at a time, and a new one stays hidden until the DM taps **Show to players**. That one can't be deleted, so players always have something to look at.
 
+When the DM shows another fight, players' phones move to it by themselves. A phone that was closed or offline catches up when it's back.
+
 Players follow the turn order and change their own character's HP, conditions and initiative. Monsters show only as healthy, bloodied or down. The API enforces this and never sends the numbers; the app only hides buttons that wouldn't work. The app reopens the encounter that was open last. On a new device, someone who only plays gets the one they joined.
 
 ### Finding the API
