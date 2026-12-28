@@ -10,7 +10,7 @@ You need PostgreSQL running locally. From the repo root:
 npm run db:setup
 ```
 
-This creates the `initiative_tracker` database and runs any new migrations. Then start the API at http://localhost:3000:
+This creates the `initiative_tracker` database, runs any new migrations and loads the monsters. Then start the API at http://localhost:3000:
 
 ```bash
 npm run api
@@ -83,6 +83,18 @@ encounters ──< encounter_members >── users
 
 To change the tables, add a new numbered file to [migrations](migrations) and run `npm run db:setup`. Never edit a migration that has already run.
 
+## Monsters
+
+[data/monsters.json](data/monsters.json) holds the 331 monsters in the free 2024 rules (SRD 5.2), which is only part of the Monster Manual. `npm run db:setup` makes the `monsters` table match it.
+
+To refresh the file from [Open5e](https://open5e.com), run this from the repo root, look over the diff, then run `npm run db:setup` again:
+
+```bash
+npm run monsters:download
+```
+
+The SRD's license (CC BY 4.0) requires credit, which is the `attribution` text in the file.
+
 ## Design decisions
 
 - **One set of rules.** Changes to an encounter are the same actions the app uses, run through the same `encounterReducer` from `packages/shared`. The alternative, an endpoint per change with the rules in SQL, would mean keeping two versions of the rules in step.
@@ -107,6 +119,7 @@ To change the tables, add a new numbered file to [migrations](migrations) and ru
 - **Access is checked after locking the encounter**, so once a player is removed, none of their changes can still get in.
 - **Removing a player also resets the join code**, because they still know the old one. Joining locks the encounter while it checks the code, so nobody can slip back in while they are being removed.
 - **Join codes are random, not chosen**, and there are about 850 billion of them, so guessing one is hopeless. They skip letters that look alike, such as O and 0.
+- **Monsters are copied, not fetched live.** Their stats rarely change, and a fight shouldn't depend on another site being up. The copy can go out of date, so there's a command to refresh it. Keeping it in the repo means a new setup doesn't need Open5e, and changes can be reviewed.
 - **Plain SQL, no ORM.** There are few queries, and locking and constraints are easier to see in SQL.
 
 ## Not handled yet

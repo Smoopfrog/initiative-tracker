@@ -8,6 +8,7 @@
   "scripts": {
     "api": "npm run dev -w @initiative/api --",
     "db:setup": "npm run db:setup -w @initiative/api",
+    "monsters:download": "npm run monsters:download -w @initiative/api",
     "mobile": "npm run start -w @initiative/mobile --",
     "web": "npm run dev -w @initiative/web --",
     "typecheck": "npm run typecheck --workspaces --if-present",

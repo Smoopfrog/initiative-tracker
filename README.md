@@ -19,7 +19,7 @@ Install once, from the repo root:
 npm install
 ```
 
-The API, which the Expo app needs (PostgreSQL must be running locally; see [apps/api/README.md](apps/api/README.md)). Set up the database once, and again when there are new migrations:
+The API, which the Expo app needs (PostgreSQL must be running locally; see [apps/api/README.md](apps/api/README.md)). Set up the database once, and again when there are new migrations or monsters:
 
 ```bash
 npm run db:setup
