@@ -4,7 +4,7 @@ import { characterToForm, type Character } from "@initiative/shared";
 import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { MissingItem } from "@/components/MissingItem";
-import { SaveButton } from "@/components/SaveButton";
+import { HeaderSaveButton } from "@/components/SaveButton";
 import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useRoster } from "@/state/AppDataProvider";
@@ -46,7 +46,8 @@ function EditCharacter({ character }: { character: Character }) {
       keyboardDismissMode={dismissKeyboardMode}
       automaticallyAdjustKeyboardInsets
     >
-      <Stack.Screen options={{ title: character.name, headerRight: () => <SaveButton onPress={save} /> }} />
+      <Stack.Screen options={{ title: character.name }} />
+      <HeaderSaveButton onPress={save} />
 
       <CharacterForm form={form} />
 

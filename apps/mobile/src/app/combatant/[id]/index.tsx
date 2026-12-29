@@ -10,7 +10,7 @@ import { HpAdjuster } from "@/components/HpAdjuster";
 import { InitiativeSetter } from "@/components/InitiativeSetter";
 import { MissingItem } from "@/components/MissingItem";
 import { PartySection } from "@/components/PartySection";
-import { SaveButton } from "@/components/SaveButton";
+import { HeaderSaveButton } from "@/components/SaveButton";
 import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useDmEncounter, useEditableCombatant, useEncounter } from "@/state/AppDataProvider";
@@ -115,7 +115,7 @@ function DmDetails({ combatant, scrollTo }: DmDetailsProps) {
 
   return (
     <>
-      <Stack.Screen options={{ headerRight: () => <SaveButton onPress={save} /> }} />
+      <HeaderSaveButton onPress={save} />
 
       {combatant.kind === "pc" ? <PartySection combatant={combatant} /> : null}
 

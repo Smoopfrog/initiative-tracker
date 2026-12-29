@@ -1,9 +1,29 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Platform, Pressable, StyleSheet, Text } from "react-native";
+import { Stack } from "expo-router";
 import { colors, radius, spacing } from "@/constants/theme";
 
-/** The green button at the top right of an edit screen. */
-export function SaveButton({ onPress }: { onPress: () => void }) {
+/**
+ * Puts a green Save button at the top right of the screen it's used in. iOS 26
+ * draws a glass background behind header buttons, which shows as a ring around
+ * this one, and only header items can turn it off. Other platforms use `headerRight`.
+ */
+export function HeaderSaveButton({ onPress }: { onPress: () => void }) {
+  const button = <SaveButton onPress={onPress} />;
+
+  return (
+    <Stack.Screen
+      options={{
+        headerRight: () => button,
+        unstable_headerRightItems: () => [
+          { type: "custom", element: button, hidesSharedBackground: true },
+        ],
+      }}
+    />
+  );
+}
+
+function SaveButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
