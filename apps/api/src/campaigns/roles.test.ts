@@ -131,6 +131,26 @@ describe("picking a character", () => {
     expect((await pick(friend, lyraId)).statusCode).toBe(204);
   });
 
+  it("works for someone the DM saved to the party after adding them to the fight", async () => {
+    const miraId = randomUUID();
+    await act(dm, {
+      type: "addCombatant",
+      combatant: { id: "mira", name: "Mira", kind: "pc", maxHp: 30 },
+    });
+    await dm.inject({
+      method: "POST",
+      url: "/characters",
+      body: { id: miraId, campaignId, name: "Mira", ac: 10, maxHp: 30 },
+    });
+    await act(dm, { type: "updateCombatant", id: "mira", changes: { characterId: miraId } });
+
+    expect((await pick(player, miraId)).statusCode).toBe(204);
+    expect((await act(player, damage("mira"))).statusCode).toBe(200);
+    expect((await open(dm)).state.combatants).toContainEqual(
+      expect.objectContaining({ id: "mira", characterId: miraId, hp: 25 })
+    );
+  });
+
   it("refuses characters from someone else's party", async () => {
     const theirs = randomUUID();
     await player.inject({

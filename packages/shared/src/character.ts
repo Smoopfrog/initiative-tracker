@@ -130,6 +130,32 @@ export function partyNotInEncounter(
 }
 
 /**
+ * The party member to link a combatant to when the DM saves them. Someone already
+ * in the party under that name, and not in this encounter, is the same person, so
+ * they're reused. Otherwise it's a new character with `newId` and the combatant's stats.
+ */
+export function partyMemberFor(
+  combatant: Combatant,
+  characters: readonly Character[],
+  combatants: readonly Combatant[],
+  newId: string
+): { character: Character; isNew: boolean } {
+  const existing = partyNotInEncounter(characters, combatants).find(
+    (c) => c.name.toLowerCase() === combatant.name.trim().toLowerCase()
+  );
+
+  if (existing) {
+    return { character: existing, isNew: false };
+  }
+
+  const { name, ac, maxHp, initiativeBonus } = combatant;
+  return {
+    character: normalizeCharacter({ id: newId, kind: "pc", name, ac, maxHp, initiativeBonus }),
+    isNew: true,
+  };
+}
+
+/**
  * One combatant per id for a saved NPC or a monster, each at full HP with its own initiative
  * roll. They aren't linked back: once added, each goblin is on its own.
  */

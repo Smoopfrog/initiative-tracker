@@ -4,6 +4,7 @@ import {
   combatantsFromNpc,
   initialRosterState,
   parseCharacterForm,
+  partyMemberFor,
   partyNotInEncounter,
   rosterReducer,
   type Character,
@@ -149,5 +150,36 @@ describe("parseCharacterForm", () => {
       ok: false,
       errors: { name: "Enter a name", ac: "Enter a whole number", maxHp: "Must be at least 1" },
     });
+  });
+});
+
+describe("partyMemberFor", () => {
+  const mira = createCombatant({
+    id: "m",
+    name: "Mira",
+    kind: "pc",
+    ac: 14,
+    maxHp: 30,
+    hp: 3,
+    initiativeBonus: 2,
+  });
+  const saved = { id: "c1", kind: "pc", name: "mira", ac: 16, maxHp: 40, initiativeBonus: 1 } as const;
+
+  it("makes a new character with the combatant's full stats", () => {
+    expect(partyMemberFor(mira, [], [mira], "new")).toEqual({
+      isNew: true,
+      character: { id: "new", kind: "pc", name: "Mira", ac: 14, maxHp: 30, initiativeBonus: 2 },
+    });
+  });
+
+  it("reuses a party member with the same name instead of making a second one", () => {
+    expect(partyMemberFor(mira, [saved], [mira], "new")).toEqual({ isNew: false, character: saved });
+  });
+
+  it("doesn't reuse an NPC, or someone who's already in the encounter", () => {
+    const other = createCombatant({ id: "o", name: "Mira", kind: "pc", characterId: "c1" });
+
+    expect(partyMemberFor(mira, [{ ...saved, kind: "npc" }], [mira], "new").isNew).toBe(true);
+    expect(partyMemberFor(mira, [saved], [mira, other], "new").isNew).toBe(true);
   });
 });

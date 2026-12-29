@@ -73,6 +73,7 @@ export {
   initialRosterState,
   normalizeCharacter,
   parseCharacterForm,
+  partyMemberFor,
   partyNotInEncounter,
   rosterReducer,
   type Character,

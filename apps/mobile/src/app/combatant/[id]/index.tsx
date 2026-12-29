@@ -8,6 +8,7 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { HpAdjuster } from "@/components/HpAdjuster";
 import { InitiativeSetter } from "@/components/InitiativeSetter";
 import { MissingItem } from "@/components/MissingItem";
+import { PartySection } from "@/components/PartySection";
 import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useDmEncounter, useEditableCombatant, useEncounter } from "@/state/AppDataProvider";
@@ -89,6 +90,8 @@ function DmDetails({ combatant }: { combatant: Combatant }) {
 
   return (
     <>
+      {combatant.kind === "pc" ? <PartySection combatant={combatant} /> : null}
+
       <View style={styles.section}>
         <Text style={styles.heading} accessibilityRole="header">
           Details
