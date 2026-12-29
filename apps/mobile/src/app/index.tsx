@@ -11,6 +11,7 @@ import { PlayerTurnBar } from "@/components/PlayerTurnBar";
 import { SyncBanner } from "@/components/SyncBanner";
 import { TurnControls } from "@/components/TurnControls";
 import { colors, spacing } from "@/constants/theme";
+import { useFollowTurn } from "@/hooks/useFollowTurn";
 import { createDemo } from "@/state/demoEncounter";
 import { useDmEncounter, useEncounter, useRoster } from "@/state/AppDataProvider";
 
@@ -35,6 +36,7 @@ export default function EncounterScreen() {
 function DmEncounter({ state }: { state: EncounterState }) {
   const { dispatch } = useDmEncounter();
   const { state: library, dispatch: dispatchToLibrary } = useRoster();
+  const followTurn = useFollowTurn(state);
 
   const loadDemo = () => {
     const demo = createDemo(library.characters, randomUUID);
@@ -45,6 +47,7 @@ function DmEncounter({ state }: { state: EncounterState }) {
   return (
     <>
       <FlatList
+        {...followTurn}
         data={state.combatants}
         keyExtractor={(combatant) => combatant.id}
         renderItem={({ item }) => (
@@ -95,11 +98,13 @@ interface PlayerEncounterProps {
 
 /** What a player gets: the fight to follow, and only their own character to tap. */
 function PlayerEncounter({ state, characterId }: PlayerEncounterProps) {
+  const followTurn = useFollowTurn(state);
   const isInFight = state.combatants.some((c) => isPlayedBy(c, characterId));
 
   return (
     <>
       <FlatList
+        {...followTurn}
         data={state.combatants}
         keyExtractor={(combatant) => combatant.id}
         renderItem={({ item }) => {
