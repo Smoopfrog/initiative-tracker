@@ -1,29 +1,38 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Platform, Pressable, StyleSheet, Text } from "react-native";
 import { Stack } from "expo-router";
 import { colors, radius, spacing } from "@/constants/theme";
 
-/**
- * Puts a green Save button at the top right of the screen it's used in. iOS 26
- * draws a glass background behind header buttons, which shows as a ring around
- * this one, and only header items can turn it off. Other platforms use `headerRight`.
- */
-export function HeaderSaveButton({ onPress }: { onPress: () => void }) {
-  const button = <SaveButton onPress={onPress} />;
+interface SaveButtonProps {
+  onPress: () => void;
+}
 
+/**
+ * Puts a green Save button at the top right of the screen it's used in. On iOS
+ * it's a native button, so it has the same shape and glass finish as the other
+ * header buttons. Other platforms use `headerRight`.
+ */
+export function HeaderSaveButton({ onPress }: SaveButtonProps) {
   return (
     <Stack.Screen
       options={{
-        headerRight: () => button,
+        headerRight: () => <SaveButton onPress={onPress} />,
         unstable_headerRightItems: () => [
-          { type: "custom", element: button, hidesSharedBackground: true },
+          {
+            type: "button",
+            label: "Save",
+            labelStyle: { fontSize: 16, fontWeight: "600", color: colors.primaryText },
+            variant: "prominent",
+            tintColor: colors.save,
+            accessibilityLabel: "Save changes",
+            onPress,
+          },
         ],
       }}
     />
   );
 }
 
-function SaveButton({ onPress }: { onPress: () => void }) {
+function SaveButton({ onPress }: SaveButtonProps) {
   return (
     <Pressable
       onPress={onPress}
@@ -33,7 +42,6 @@ function SaveButton({ onPress }: { onPress: () => void }) {
       accessibilityLabel="Save changes"
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
-      <MaterialIcons name="check" size={20} color={colors.primaryText} />
       <Text style={styles.label}>Save</Text>
     </Pressable>
   );
@@ -41,14 +49,11 @@ function SaveButton({ onPress }: { onPress: () => void }) {
 
 const styles = StyleSheet.create({
   button: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    height: 36,
+    height: 40,
+    justifyContent: "center",
     // Phones leave space beside header buttons; browsers don't.
     marginRight: Platform.OS === "web" ? spacing.lg : 0,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.lg,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
     backgroundColor: colors.save,
   },
