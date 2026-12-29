@@ -1,22 +1,37 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Pressable, StyleSheet } from "react-native";
-import { colors } from "@/constants/theme";
+import { Platform, Pressable, StyleSheet, Text } from "react-native";
+import { colors, radius, spacing } from "@/constants/theme";
 
-/** The checkmark at the top right of an edit screen. */
+/** The green button at the top right of an edit screen. */
 export function SaveButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
+      // Makes up for being shorter than other buttons, to fit in the header.
+      hitSlop={spacing.sm}
       accessibilityRole="button"
       accessibilityLabel="Save changes"
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
-      <MaterialIcons name="check" size={28} color={colors.primary} />
+      <MaterialIcons name="check" size={20} color={colors.primaryText} />
+      <Text style={styles.label}>Save</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  button: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    height: 36,
+    // Phones leave space beside header buttons; browsers don't.
+    marginRight: Platform.OS === "web" ? spacing.lg : 0,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.save,
+  },
   pressed: { opacity: 0.7 },
+  label: { fontSize: 16, fontWeight: "600", color: colors.primaryText },
 });

@@ -7,6 +7,8 @@ export const colors = {
 
   primary: "#5B4BDB",
   primaryText: "#FFFFFF",
+  /** Darker than hpHealthy, so white text on it is easy to read. */
+  save: "#1F7A45",
   /** Tint behind the combatant whose turn it is. */
   activeBackground: "#EEEBFF",
   warningBackground: "#FFF1CC",
