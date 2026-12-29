@@ -1,6 +1,7 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { combatantToForm, type Combatant } from "@initiative/shared";
+import { combatantToForm, type Combatant, type CombatantChanges } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { CombatantForm, useCombatantForm } from "@/components/CombatantForm";
 import { ConditionBadge } from "@/components/ConditionBadge";
@@ -9,9 +10,11 @@ import { HpAdjuster } from "@/components/HpAdjuster";
 import { InitiativeSetter } from "@/components/InitiativeSetter";
 import { MissingItem } from "@/components/MissingItem";
 import { PartySection } from "@/components/PartySection";
+import { SaveButton } from "@/components/SaveButton";
 import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useDmEncounter, useEditableCombatant, useEncounter } from "@/state/AppDataProvider";
+import { changedFields } from "@/utils/changedFields";
 import { closeModal } from "@/utils/navigation";
 
 export default function EditCombatantScreen() {
@@ -28,9 +31,11 @@ export default function EditCombatantScreen() {
 
 function EditCombatant({ combatant }: { combatant: Combatant }) {
   const { data, dispatch } = useEncounter();
+  const scrollView = useRef<ScrollViewInstance>(null);
 
   return (
     <ScrollView
+      ref={scrollView}
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
@@ -67,37 +72,63 @@ function EditCombatant({ combatant }: { combatant: Combatant }) {
         />
       </View>
 
-      {data.role === "dm" ? <DmDetails combatant={combatant} /> : null}
+      {data.role === "dm" ? (
+        <DmDetails
+          combatant={combatant}
+          scrollTo={(y) => scrollView.current?.scrollTo({ y, animated: true })}
+        />
+      ) : null}
     </ScrollView>
   );
 }
 
+interface DmDetailsProps {
+  combatant: Combatant;
+  scrollTo: (y: number) => void;
+}
+
 /** Name, AC, max HP and removing them, which only the DM can do. */
-function DmDetails({ combatant }: { combatant: Combatant }) {
+function DmDetails({ combatant, scrollTo }: DmDetailsProps) {
   const { dispatch } = useDmEncounter();
+  const [original] = useState(combatant);
+  const detailsTop = useRef(0);
   const form = useCombatantForm(combatantToForm(combatant));
 
   const save = () => {
     const values = form.submit();
 
     if (!values) {
+      // The checkmark is always in view, but the form with the problem may not be.
+      scrollTo(detailsTop.current);
       return;
     }
 
-    dispatch({ type: "updateCombatant", id: combatant.id, changes: values });
+    // Leaves alone anything that changed meanwhile, like a player setting their initiative.
+    const changes = changedFields<CombatantChanges>(original, values);
+
+    if (Object.keys(changes).length > 0) {
+      dispatch({ type: "updateCombatant", id: combatant.id, changes });
+    }
+
     closeModal();
   };
 
   return (
     <>
+      <Stack.Screen options={{ headerRight: () => <SaveButton onPress={save} /> }} />
+
       {combatant.kind === "pc" ? <PartySection combatant={combatant} /> : null}
 
-      <View style={styles.section}>
+      <View
+        style={styles.section}
+        onLayout={({ nativeEvent }) => {
+          detailsTop.current = nativeEvent.layout.y;
+        }}
+      >
         <Text style={styles.heading} accessibilityRole="header">
           Details
         </Text>
         <CombatantForm form={form} />
-        <Button label="Save changes" onPress={save} />
       </View>
 
       <ConfirmButton

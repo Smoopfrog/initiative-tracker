@@ -1,10 +1,10 @@
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { characterToForm, type Character } from "@initiative/shared";
-import { Button } from "@/components/Button";
 import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { MissingItem } from "@/components/MissingItem";
+import { SaveButton } from "@/components/SaveButton";
 import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useRoster } from "@/state/AppDataProvider";
@@ -46,10 +46,9 @@ function EditCharacter({ character }: { character: Character }) {
       keyboardDismissMode={dismissKeyboardMode}
       automaticallyAdjustKeyboardInsets
     >
-      <Stack.Screen options={{ title: character.name }} />
+      <Stack.Screen options={{ title: character.name, headerRight: () => <SaveButton onPress={save} /> }} />
 
       <CharacterForm form={form} />
-      <Button label="Save changes" onPress={save} />
 
       <Text style={styles.note}>
         Changes apply the next time {character.name} is added to a fight. Anyone already in one keeps
