@@ -9,6 +9,7 @@ import {
   type NewCombatant,
 } from "./combatant";
 import { applyDamage, grantTempHp, heal } from "./hp";
+import type { PlayerEncounterState, VisibleCombatant } from "./playerView";
 import { sortByTurnOrder } from "./turnOrder";
 
 export interface EncounterState {
@@ -142,8 +143,28 @@ function activeIndex(state: EncounterState): number {
  * Whether a combatant gets a turn. NPCs at 0 HP are skipped; player characters
  * at 0 HP still get their turn, because that's when they roll death saves.
  */
-export function canTakeTurn(combatant: Combatant): boolean {
+export function canTakeTurn(combatant: VisibleCombatant): boolean {
+  if (combatant.hidden) {
+    return combatant.hpStatus !== "down";
+  }
+
   return combatant.kind === "pc" || combatant.hp > 0;
+}
+
+/**
+ * Who "next turn" would go to, for the DM or a player. Null before combat
+ * starts, or when nobody else is left to take a turn.
+ */
+export function upNext(state: PlayerEncounterState): VisibleCombatant | null {
+  const index = state.combatants.findIndex((c) => c.id === state.activeCombatantId);
+
+  if (state.round === 0 || index === -1) {
+    return null;
+  }
+
+  const next = findTurn(state.combatants, index, 1);
+
+  return next && next.index !== index ? state.combatants[next.index] : null;
 }
 
 interface TurnPosition {
@@ -153,11 +174,11 @@ interface TurnPosition {
 }
 
 /** Walks the order from `from` and returns the first combatant `accept` allows. */
-function step(
-  combatants: readonly Combatant[],
+function step<C extends VisibleCombatant>(
+  combatants: readonly C[],
   from: number,
   direction: 1 | -1,
-  accept: (combatant: Combatant) => boolean
+  accept: (combatant: C) => boolean
 ): TurnPosition | null {
   const count = combatants.length;
 
@@ -177,11 +198,11 @@ function step(
  * Finds whose turn comes next (or before) in that direction. Skips combatants
  * who can't take a turn, unless nobody can, so combat never gets stuck.
  */
-function findTurn(
-  combatants: readonly Combatant[],
+function findTurn<C extends VisibleCombatant>(
+  combatants: readonly C[],
   from: number,
   direction: 1 | -1,
-  allowed: (combatant: Combatant) => boolean = () => true
+  allowed: (combatant: C) => boolean = () => true
 ): TurnPosition | null {
   return (
     step(combatants, from, direction, (c) => allowed(c) && canTakeTurn(c)) ??

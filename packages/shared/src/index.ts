@@ -36,6 +36,7 @@ export {
   canTakeTurn,
   encounterReducer,
   initialEncounterState,
+  upNext,
   type EncounterAction,
   type EncounterState,
 } from "./encounter";

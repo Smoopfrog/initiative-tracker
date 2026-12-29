@@ -10,6 +10,8 @@ interface ConfirmButtonProps {
   /** Shown after the first tap, e.g. "Tap again to remove Pip". */
   confirmLabel: string;
   onConfirm: () => void;
+  /** How it looks before the first tap. */
+  variant?: "secondary" | "text";
   style?: StyleProp<ViewStyle>;
 }
 
@@ -17,7 +19,13 @@ interface ConfirmButtonProps {
  * A button for destructive actions that needs two taps. Used instead of a
  * pop-up because React Native's Alert does nothing on web.
  */
-export function ConfirmButton({ label, confirmLabel, onConfirm, style }: ConfirmButtonProps) {
+export function ConfirmButton({
+  label,
+  confirmLabel,
+  onConfirm,
+  variant = "secondary",
+  style,
+}: ConfirmButtonProps) {
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
@@ -32,7 +40,7 @@ export function ConfirmButton({ label, confirmLabel, onConfirm, style }: Confirm
   return (
     <Button
       label={confirming ? confirmLabel : label}
-      variant={confirming ? "danger" : "secondary"}
+      variant={confirming ? "danger" : variant}
       style={style}
       onPress={() => {
         if (confirming) {

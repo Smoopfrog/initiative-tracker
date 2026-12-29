@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encounterReducer, initialEncounterState, type EncounterAction } from "./encounter";
+import { encounterReducer, initialEncounterState, upNext, type EncounterAction } from "./encounter";
 import { canPlayerDo, playerReducer, toPlayerView } from "./playerView";
 
 const build = (...actions: EncounterAction[]) =>
@@ -128,5 +128,40 @@ describe("playerReducer", () => {
     for (const action of actions) {
       expect(playerReducer(view, action, "c-pip"), action.type).toBe(view);
     }
+  });
+});
+
+describe("upNext", () => {
+  const nextId = (...actions: EncounterAction[]) =>
+    upNext(toPlayerView(actions.reduce(encounterReducer, state)))?.id;
+  const next: EncounterAction = { type: "nextTurn" };
+
+  it("is whoever comes after the current turn, wrapping to the next round", () => {
+    expect(nextId()).toBe("lyra");
+    expect(nextId(next, next, next)).toBe("pip");
+  });
+
+  it("agrees with the next turn button, for the DM and for players", () => {
+    let current = encounterReducer(state, { type: "applyDamage", id: "ogre", amount: 100 });
+    current = encounterReducer(current, { type: "applyDamage", id: "lyra", amount: 100 });
+
+    for (let turn = 0; turn < 8; turn++) {
+      const after = encounterReducer(current, next);
+
+      expect(upNext(current)?.id).toBe(after.activeCombatantId);
+      expect(upNext(toPlayerView(current))?.id).toBe(after.activeCombatantId);
+      current = after;
+    }
+  });
+
+  it("is nobody before combat, or when no one else is left", () => {
+    expect(nextId({ type: "endCombat" })).toBeUndefined();
+    expect(
+      nextId(
+        { type: "removeCombatant", id: "lyra" },
+        { type: "removeCombatant", id: "extra" },
+        { type: "applyDamage", id: "ogre", amount: 100 }
+      )
+    ).toBeUndefined();
   });
 });
