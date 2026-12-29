@@ -83,8 +83,8 @@ The DM's library holds the party and any NPCs, saved between fights. Each campai
 
 ### Playing together
 
-1. **The DM** saves the players' characters under **Library**, adds them to the encounter, then taps **Invite players** for a join code.
-2. **Each player** creates an account, taps **Campaign**, then **Switch or join**, and enters the code.
+1. **The DM** saves the players' characters under **Library**, adds them to the encounter, then opens **Campaign** from the menu for a join code.
+2. **Each player** creates an account, opens **Campaign** from the menu, then taps **Switch or join**, and enters the code.
 3. They pick their character. Joining and picking are for the whole campaign, not one encounter. Only characters in that campaign's party can be picked, never the NPCs. A player character made straight in a fight joins the party with **Save to party** on their page. If the DM switches one to an NPC in the fight, nobody can play them until they're switched back.
 
 The **Campaign** page has the encounters, players and join code. The DM can prepare any number of fights there, and run more than one campaign. Players only see one at a time, and a new one stays hidden until the DM taps **Show to players**. That one can't be deleted, so players always have something to look at.

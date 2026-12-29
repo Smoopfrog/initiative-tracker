@@ -60,7 +60,8 @@ export function CampaignPlayers() {
                   {data.joinCode.replace(/(.{4})/, "$1 ")}
                 </Text>
                 <Text style={styles.text}>
-                  Players create an account, tap Campaign, then “Switch or join”, and enter this.
+                  Players create an account, open Campaign from the menu, tap “Switch or join” and
+                  enter this.
                 </Text>
                 <ConfirmButton
                   label="Get a new code"

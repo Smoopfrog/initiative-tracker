@@ -1,4 +1,4 @@
-import { router, Stack } from "expo-router";
+import { Stack } from "expo-router";
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
 import { SignInScreen } from "@/auth/SignInScreen";
 import { Button } from "@/components/Button";
@@ -48,38 +48,7 @@ function Screens() {
   // On iOS 26+ the default header is see-through, and screens start underneath it.
   return (
     <Stack screenOptions={{ headerTransparent: false }}>
-      <Stack.Screen
-        name="index"
-        options={{
-          title: data.encounterName,
-          headerLeft: () =>
-            isDm ? (
-              <Button label="Library" variant="text" onPress={() => router.push("/library")} />
-            ) : (
-              <Button
-                label="Campaigns"
-                variant="text"
-                onPress={() => router.push("/campaigns")}
-              />
-            ),
-          headerRight: () =>
-            isDm ? (
-              <Button
-                label="Add"
-                variant="text"
-                accessibilityLabel="Add to encounter"
-                onPress={() => router.push("/combatant/new")}
-              />
-            ) : (
-              <Button
-                label="Character"
-                variant="text"
-                accessibilityLabel="Pick your character"
-                onPress={() => router.push("/character")}
-              />
-            ),
-        }}
-      />
+      <Stack.Screen name="index" options={{ title: data.encounterName }} />
       <Stack.Screen
         name="combatant/[id]/index"
         options={{

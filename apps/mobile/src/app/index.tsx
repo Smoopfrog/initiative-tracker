@@ -1,16 +1,17 @@
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { router } from "expo-router";
+import { router, Stack } from "expo-router";
 import { isPlayedBy, type EncounterState, type PlayerEncounterState } from "@initiative/shared";
 import { Button } from "@/components/Button";
-import { ClearButtons } from "@/components/ClearButtons";
 import { CombatantCard } from "@/components/CombatantCard";
-import { EncounterStatus } from "@/components/EncounterStatus";
-import { EncounterTools } from "@/components/EncounterTools";
+import { ErrorText } from "@/components/ErrorText";
+import { HeaderMenu } from "@/components/HeaderMenu";
 import { PlayerTurnBar } from "@/components/PlayerTurnBar";
 import { SyncBanner } from "@/components/SyncBanner";
 import { TurnControls } from "@/components/TurnControls";
 import { colors, spacing } from "@/constants/theme";
+import { useAddParty } from "@/hooks/useAddParty";
+import { useEncounterMenu } from "@/hooks/useEncounterMenu";
 import { useFollowTurn } from "@/hooks/useFollowTurn";
 import { createDemo } from "@/state/demoEncounter";
 import { useDmEncounter, useEncounter, useRoster } from "@/state/AppDataProvider";
@@ -34,7 +35,9 @@ export default function EncounterScreen() {
 }
 
 function DmEncounter({ state }: { state: EncounterState }) {
-  const { dispatch } = useDmEncounter();
+  const { dispatch, isLive } = useDmEncounter();
+  const menu = useEncounterMenu();
+  const addParty = useAddParty();
   const { state: library, dispatch: dispatchToLibrary } = useRoster();
   const followTurn = useFollowTurn(state);
 
@@ -46,6 +49,7 @@ function DmEncounter({ state }: { state: EncounterState }) {
 
   return (
     <>
+      <HeaderMenu sections={menu.sections} />
       <FlatList
         {...followTurn}
         data={state.combatants}
@@ -59,25 +63,22 @@ function DmEncounter({ state }: { state: EncounterState }) {
         )}
         contentContainerStyle={styles.list}
         ListHeaderComponent={
-          <View style={styles.header}>
-            <EncounterStatus />
-            <EncounterTools />
-          </View>
-        }
-        ListFooterComponent={
-          <View style={styles.footer}>
-            <Button
-              label="Invite players"
-              variant="secondary"
-              onPress={() => router.push("/campaign")}
-            />
-            <ClearButtons />
+          <View>
+            <Text style={styles.status}>
+              {isLive ? "Players can see this encounter" : "Only you can see this encounter"}
+            </Text>
+            <ErrorText message={menu.error} />
           </View>
         }
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={styles.text}>No combatants yet.</Text>
-            <Button label="Add combatant" onPress={() => router.push("/combatant/new")} />
+            {addParty ? <Button {...addParty} /> : null}
+            <Button
+              label="Add combatant"
+              variant={addParty ? "secondary" : "primary"}
+              onPress={() => router.push("/combatant/new")}
+            />
             <Button
               label="Load demo encounter"
               variant="secondary"
@@ -103,6 +104,23 @@ function PlayerEncounter({ state, characterId }: PlayerEncounterProps) {
 
   return (
     <>
+      <Stack.Screen
+        options={{
+          // Clears the DM's menu, for someone going from their own campaign to one they play in.
+          unstable_headerRightItems: undefined,
+          headerLeft: () => (
+            <Button label="Campaigns" variant="text" onPress={() => router.push("/campaigns")} />
+          ),
+          headerRight: () => (
+            <Button
+              label="Character"
+              variant="text"
+              accessibilityLabel="Pick your character"
+              onPress={() => router.push("/character")}
+            />
+          ),
+        }}
+      />
       <FlatList
         {...followTurn}
         data={state.combatants}
@@ -141,8 +159,7 @@ function PlayerEncounter({ state, characterId }: PlayerEncounterProps) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.lg, gap: spacing.md },
-  header: { gap: spacing.md },
-  footer: { marginTop: spacing.lg },
+  status: { fontSize: 15, color: colors.textMuted },
   empty: { alignItems: "center", gap: spacing.lg, marginTop: spacing.xl },
   text: { color: colors.textMuted, fontSize: 16 },
 });
