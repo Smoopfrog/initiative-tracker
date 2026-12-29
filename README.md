@@ -79,7 +79,7 @@ If the device has data saved from before accounts existed, an empty account is o
 
 ### The library
 
-The DM's library holds the party and any NPCs, saved between fights. Each campaign has its own party; NPCs are shared by all of them. **Add party** puts in every player character who isn't there yet. **Add** picks how many of each saved NPC or rulebook monster to put in, or makes a new combatant. Monsters are searched in the app itself, because the whole list is small and only downloads once. Each one rolls its own initiative and gets a number if it shares a name. Fights keep a copy of the stats, so editing the library never changes one that's going.
+The DM's library holds the party and any NPCs, saved between fights. Each campaign has its own party; NPCs are shared by all of them. **Add party** puts in every player character who isn't there yet. **Add** picks how many of each saved NPC or rulebook monster to put in, or makes a new combatant. Monsters are searched in the app itself, because the whole list is small and only downloads once. Each one rolls its own initiative and gets a number if it shares a name. Before combat, **Enter initiative** lists everyone on one screen to type or roll their totals; an empty box keeps the number that combatant has, including one a player has just set. Fights keep a copy of the stats, so editing the library never changes one that's going.
 
 ### Playing together
 

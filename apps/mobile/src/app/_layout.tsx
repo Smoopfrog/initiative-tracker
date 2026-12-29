@@ -120,6 +120,14 @@ function Screens() {
             headerLeft: () => <CloseModalButton label="Cancel" />,
           }}
         />
+        <Stack.Screen
+          name="initiative"
+          options={{
+            presentation: "modal",
+            title: "Initiative",
+            headerLeft: () => <CloseModalButton label="Cancel" />,
+          }}
+        />
         <Stack.Screen name="library/index" options={{ title: "Library" }} />
         <Stack.Screen
           name="library/new"

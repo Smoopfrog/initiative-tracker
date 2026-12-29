@@ -1,8 +1,11 @@
+import type { ComponentRef, Ref } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { colors, radius, spacing } from "@/constants/theme";
 
 interface FieldProps extends Omit<TextInputProps, "style"> {
   label: string;
+  /** The text box itself, for moving the cursor to it. */
+  ref?: Ref<ComponentRef<typeof TextInput>>;
   error?: string;
   /** For a box that empties itself when submitted, so leaving it doesn't bring the text back. */
   clearsOnSubmit?: boolean;

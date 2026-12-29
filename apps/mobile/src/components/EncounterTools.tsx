@@ -1,5 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { randomUUID } from "expo-crypto";
+import { router } from "expo-router";
 import {
   combatantFromCharacter,
   partyNotInEncounter,
@@ -9,16 +10,17 @@ import { Button } from "@/components/Button";
 import { spacing } from "@/constants/theme";
 import { useDmEncounter, useRoster } from "@/state/AppDataProvider";
 
-/** Buttons above the combatant list: add the saved party, and roll for the NPCs. */
+/** Buttons above the combatant list: add the saved party, and set initiative before combat. */
 export function EncounterTools() {
   const { state, dispatch } = useDmEncounter();
   const { state: roster } = useRoster();
 
   const missing = partyNotInEncounter(roster.characters, state.combatants);
-  // Rolling everyone mid-fight would reshuffle the order, so this is only offered before combat.
-  const canRollNpcs = state.round === 0 && state.combatants.some((c) => c.kind === "npc");
+  // Changing everyone mid-fight would reshuffle the order, so this is only offered before combat.
+  const canSetInitiative = state.round === 0 && state.combatants.length > 0;
+  const canRollNpcs = canSetInitiative && state.combatants.some((c) => c.kind === "npc");
 
-  if (missing.length === 0 && !canRollNpcs) {
+  if (missing.length === 0 && !canSetInitiative) {
     return null;
   }
 
@@ -40,6 +42,16 @@ export function EncounterTools() {
               })
             )
           }
+        />
+      ) : null}
+
+      {canSetInitiative ? (
+        <Button
+          label="Enter initiative"
+          variant="secondary"
+          accessibilityLabel="Enter everyone's initiative"
+          style={styles.button}
+          onPress={() => router.push("/initiative")}
         />
       ) : null}
 
