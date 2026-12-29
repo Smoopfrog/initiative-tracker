@@ -105,6 +105,14 @@ function Screens() {
       <Stack.Protected guard={isDm}>
         <Stack.Screen name="campaign" options={{ title: "Campaign" }} />
         <Stack.Screen
+          name="edit-campaign"
+          options={{
+            presentation: "modal",
+            title: "Edit campaign",
+            headerLeft: () => <CloseModalButton label="Close" />,
+          }}
+        />
+        <Stack.Screen
           name="edit-encounter"
           options={{
             presentation: "modal",

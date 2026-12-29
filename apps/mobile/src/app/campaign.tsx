@@ -2,7 +2,6 @@ import { ScrollView, StyleSheet } from "react-native";
 import { router, Stack } from "expo-router";
 import { Button } from "@/components/Button";
 import { CampaignPlayers } from "@/components/CampaignPlayers";
-import { CampaignSettings } from "@/components/CampaignSettings";
 import { ErrorText } from "@/components/ErrorText";
 import { OwnEncounters } from "@/components/OwnEncounters";
 import { dismissKeyboardMode } from "@/constants/keyboards";
@@ -11,7 +10,7 @@ import { useApiData } from "@/hooks/useApiData";
 import { useSwitcher } from "@/state/AppDataProvider";
 import type { CampaignList, EncounterList } from "@/state/appRemote";
 
-/** For the DM: the open campaign's encounters, players, join code and settings. */
+/** For the DM: the open campaign's encounters, players and join code. */
 export default function CampaignScreen() {
   const { campaignId } = useSwitcher();
   const campaigns = useApiData<CampaignList>("/campaigns");
@@ -47,7 +46,11 @@ export default function CampaignScreen() {
       ) : null}
       <CampaignPlayers />
       {campaign ? (
-        <CampaignSettings key={campaign.id} name={campaign.name} onRenamed={campaigns.reload} />
+        <Button
+          label="Edit campaign"
+          variant="secondary"
+          onPress={() => router.push("/edit-campaign")}
+        />
       ) : null}
     </ScrollView>
   );

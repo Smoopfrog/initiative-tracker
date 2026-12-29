@@ -3,8 +3,8 @@ import { ScrollView, StyleSheet } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { useLocalSearchParams } from "expo-router";
 import { emptyCharacterForm, type CombatantKind } from "@initiative/shared";
-import { Button } from "@/components/Button";
 import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
+import { HeaderSaveButton } from "@/components/SaveButton";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { characterKindOptions } from "@/constants/characterKinds";
 import { dismissKeyboardMode } from "@/constants/keyboards";
@@ -37,6 +37,8 @@ export default function NewCharacterScreen() {
       keyboardDismissMode={dismissKeyboardMode}
       automaticallyAdjustKeyboardInsets
     >
+      <HeaderSaveButton onPress={save} />
+
       <SegmentedControl
         label="Save under"
         options={characterKindOptions}
@@ -44,7 +46,6 @@ export default function NewCharacterScreen() {
         onChange={setKind}
       />
       <CharacterForm form={form} autoFocusName />
-      <Button label="Save to library" onPress={save} />
     </ScrollView>
   );
 }

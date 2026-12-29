@@ -10,6 +10,7 @@ import {
 } from "@initiative/shared";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { HeaderSaveButton } from "@/components/SaveButton";
 import { dismissKeyboardMode, signedKeyboard } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useDmEncounter } from "@/state/AppDataProvider";
@@ -48,7 +49,7 @@ export default function InitiativeScreen() {
 
     if (!result.ok) {
       setErrors(result.errors);
-      // The problem may be scrolled out of sight above the Save button, so go to it.
+      // The problem may be scrolled out of sight, so go to it.
       const first = combatants.find(({ id }) => result.errors[id]);
       inputs.current.get(first?.id ?? "")?.focus();
       return;
@@ -69,6 +70,8 @@ export default function InitiativeScreen() {
       keyboardDismissMode={dismissKeyboardMode}
       automaticallyAdjustKeyboardInsets
     >
+      <HeaderSaveButton onPress={save} />
+
       <Text style={styles.text}>
         Type each total, including the bonus. Leave a box empty to keep the number it has now.
       </Text>
@@ -123,8 +126,6 @@ export default function InitiativeScreen() {
           </View>
         );
       })}
-
-      <Button label="Save initiative" disabled={combatants.every(isEmpty)} onPress={save} />
     </ScrollView>
   );
 }

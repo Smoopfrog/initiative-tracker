@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Button } from "@/components/Button";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText } from "@/components/ErrorText";
 import { Field } from "@/components/Field";
+import { HeaderSaveButton } from "@/components/SaveButton";
 import { colors, spacing } from "@/constants/theme";
 import { useApiData, useTask } from "@/hooks/useApiData";
 import { useSwitcher } from "@/state/AppDataProvider";
@@ -67,6 +67,8 @@ export default function EditEncounterScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
+      <HeaderSaveButton onPress={() => rename()} />
+
       <View style={styles.row}>
         <Field
           label="Name"
@@ -77,7 +79,6 @@ export default function EditEncounterScreen() {
           onSubmitEditing={(event) => rename(event.nativeEvent.text)}
         />
       </View>
-      <Button label="Save name" onPress={() => rename()} disabled={task.busy || !name.trim()} />
       {encounter.isLive ? (
         <Text style={styles.text}>
           Players can see this encounter. To delete it, show them another one first.

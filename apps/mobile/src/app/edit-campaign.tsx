@@ -1,34 +1,44 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { Button } from "@/components/Button";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText } from "@/components/ErrorText";
 import { Field } from "@/components/Field";
+import { HeaderSaveButton } from "@/components/SaveButton";
 import { colors, spacing } from "@/constants/theme";
-import { useTask } from "@/hooks/useApiData";
+import { useApiData, useTask } from "@/hooks/useApiData";
 import { useSwitcher } from "@/state/AppDataProvider";
-
-interface CampaignSettingsProps {
-  /** As it's saved now. */
-  name: string;
-  onRenamed: () => Promise<void>;
-}
+import type { CampaignList } from "@/state/appRemote";
+import { closeModal } from "@/utils/navigation";
 
 /** For the DM: rename the open campaign, or delete it. */
-export function CampaignSettings({ name, onRenamed }: CampaignSettingsProps) {
+export default function EditCampaignScreen() {
   const { campaignId, request, deleteCampaign } = useSwitcher();
-  const [draft, setDraft] = useState(name);
+  const { data, error } = useApiData<CampaignList>("/campaigns");
+  /** Null until it's edited, so the saved name shows as soon as it loads. */
+  const [draft, setDraft] = useState<string | null>(null);
   const task = useTask();
+  const campaign = data?.campaigns.find((c) => c.id === campaignId);
 
-  const rename = (nameToSend = draft) =>
+  if (!campaign) {
+    return (
+      <View style={[styles.screen, styles.content]}>
+        <Text style={styles.text}>{data ? "This campaign is gone." : "Loading…"}</Text>
+        <ErrorText message={error} />
+      </View>
+    );
+  }
+
+  const name = draft ?? campaign.name;
+
+  const rename = (nameToSend = name) =>
     task.run(async () => {
       if (!nameToSend.trim()) {
         throw new Error("Give the campaign a name");
       }
 
       await request(`/campaigns/${campaignId}`, { method: "PATCH", body: { name: nameToSend } });
-      await onRenamed();
+      closeModal();
     });
 
   const remove = () =>
@@ -38,38 +48,37 @@ export function CampaignSettings({ name, onRenamed }: CampaignSettingsProps) {
     });
 
   return (
-    <>
-      <Text style={styles.heading} accessibilityRole="header">
-        Settings
-      </Text>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      <HeaderSaveButton onPress={() => rename()} />
+
       <View style={styles.row}>
         <Field
           label="Campaign name"
-          value={draft}
+          value={name}
           onChangeText={setDraft}
           maxLength={100}
           returnKeyType="done"
           onSubmitEditing={(event) => rename(event.nativeEvent.text)}
         />
       </View>
-      <Button
-        label="Save name"
-        variant="secondary"
-        onPress={() => rename()}
-        disabled={task.busy || !draft.trim() || draft.trim() === name}
-      />
       <ConfirmButton
         label="Delete campaign"
         confirmLabel="Tap again to delete its encounters and party"
         onConfirm={remove}
       />
-      <ErrorText message={task.error} />
-    </>
+      <ErrorText message={task.error ?? error} />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 20, fontWeight: "700", color: colors.text, marginTop: spacing.sm },
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { padding: spacing.lg, gap: spacing.md },
   /** Field fills the width of a row. */
   row: { flexDirection: "row" },
+  text: { fontSize: 15, color: colors.textMuted },
 });
