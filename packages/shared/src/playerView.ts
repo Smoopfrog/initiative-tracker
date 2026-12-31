@@ -1,4 +1,5 @@
 import { isCustomCondition, type ActiveCondition, type Combatant } from "./combatant";
+import { isCharacterDetails } from "./character";
 import { encounterReducer, initialEncounterState, type EncounterAction, type EncounterState } from "./encounter";
 import { getHpStatus, type HpStatus } from "./hp";
 import { compareTurnOrder } from "./turnOrder";
@@ -56,7 +57,10 @@ function hide(combatant: Combatant): HiddenCombatant {
   };
 }
 
-/** Players change only their own character's HP, conditions and initiative. The DM can do anything. */
+/**
+ * Players change only their own character. Not who it is or whether it's an NPC,
+ * though: that decides who plays it. The DM can do anything.
+ */
 export function canPlayerDo(
   state: Pick<PlayerEncounterState, "combatants">,
   action: EncounterAction,
@@ -72,13 +76,14 @@ export function canPlayerDo(
     case "addCondition":
     case "removeCondition":
       return isTheirs(action.id);
+    case "updateCombatant":
+      return isTheirs(action.id) && isCharacterDetails(action.changes);
     case "setInitiatives": {
       const ids = Object.keys(action.initiatives);
       return ids.length > 0 && ids.every(isTheirs);
     }
     case "addCombatant":
     case "removeCombatant":
-    case "updateCombatant":
     case "startCombat":
     case "nextTurn":
     case "previousTurn":
@@ -116,7 +121,7 @@ export function playerReducer(
 function replaceCombatant(state: PlayerEncounterState, changed: Combatant): PlayerEncounterState {
   const before = state.combatants.find((c) => c.id === changed.id);
 
-  if (before?.initiative === changed.initiative) {
+  if (before && !before.hidden && compareTurnOrder(before, changed) === 0) {
     return { ...state, combatants: state.combatants.map((c) => (c === before ? changed : c)) };
   }
 

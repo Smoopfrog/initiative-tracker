@@ -31,7 +31,7 @@ export default function PickCharacterScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.text}>
-        You can change this character&apos;s HP, conditions and initiative.
+        You can change everything about this character. Tap them in the fight to open their page.
       </Text>
       {data?.characters.map(({ id, name, player }) => (
         <ChoiceRow

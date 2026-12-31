@@ -126,6 +126,7 @@ The SRD's license (CC BY 4.0) requires credit, which is the `attribution` text i
 - **Every send checks access again**, so a removed player is cut off by the same code that sends updates.
 - **The token goes in the first message.** Browsers cannot add headers to a WebSocket, and a token in the address would end up in logs.
 - **The server checks permissions, whatever the app shows.** `canPlayerDo` in `packages/shared` decides, so the app can use the same rule to hide buttons. A player gets a 403 rather than a 404 here, because they already know the encounter exists.
+- **A player's edits to their character reach the library.** They mean a level up, not a one-fight change, so the name and stats are saved in the same transaction as the fight. The DM's own edits stay in the fight, because that's where one-off changes belong.
 - **Players belong to a campaign, not an encounter**, so they join and pick a character once. They can only open its live encounter, and the API answers 404 for the others, so a fight the DM is still preparing stays secret.
 - **Each campaign has its own party, but NPCs are shared.** A goblin is the same in every campaign, while two groups' characters shouldn't mix. The database checks that player characters have a campaign and NPCs don't.
 - **Every encounter is in a campaign**, and the first one is made automatically. Allowing encounters without one would mean two ways to share and check access.

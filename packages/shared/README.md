@@ -64,7 +64,7 @@ A saved NPC is a template that can be added many times. Each copy gets its own i
 
 **Custom conditions** (Blessed, Hunter's Mark, Concentrating): a name of up to 30 characters and an optional note of up to 60. Names are matched without caring about capitals, so "bless" and "Bless" are the same condition, and adding one again updates its note. A custom condition named after a standard one ("prone") is stored as the standard one. `customConditionSuggestions` lists the custom conditions already used in the encounter, for quick reuse.
 
-**DM and players**: the DM sees and changes everything. Players see every player character in full, but only a monster's name, initiative, conditions (without notes) and whether it's healthy, bloodied or down. They can change HP and conditions on their own character, and nothing else.
+**DM and players**: the DM sees and changes everything. Players see every player character in full, but only a monster's name, initiative, conditions (without notes) and whether it's healthy, bloodied or down. They can change their own character's HP, conditions, initiative, name and stats, and nothing else. Whether it's a PC or NPC, and which saved character it is, stay with the DM, because those decide who plays it.
 
 ## Design decisions
 

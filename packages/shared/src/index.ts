@@ -74,6 +74,7 @@ export {
 } from "./savedEncounter";
 export {
   characterToForm,
+  isCharacterDetails,
   combatantFromCharacter,
   combatantsFromNpc,
   emptyCharacterForm,

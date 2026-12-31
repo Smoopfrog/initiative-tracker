@@ -3,14 +3,15 @@ import {
   canPlayerDo,
   encounterReducer,
   initialEncounterState,
+  isCharacterDetails,
   type EncounterAction,
 } from "@initiative/shared";
 import { z } from "zod";
 import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
-import { ownsCampaign } from "../campaigns/campaignRepository";
-import { isAvailableInCampaign } from "../characters/characterRepository";
-import { withTransaction, type Pool } from "../db";
+import { findCampaignOwner, ownsCampaign } from "../campaigns/campaignRepository";
+import { isAvailableInCampaign, updateCharacter } from "../characters/characterRepository";
+import { withTransaction, type Pool, type Queryable } from "../db";
 import { HttpError, notFound } from "../errors";
 import type { LiveEncounters } from "../live/liveEncounters";
 import { idParams, nameSchema } from "../schemas";
@@ -62,6 +63,27 @@ function linkedCharacterId(action: EncounterAction): string | undefined {
       return action.changes.characterId;
     default:
       return undefined;
+  }
+}
+
+/**
+ * A player editing their character means it for good, so it changes in the DM's
+ * library too. The DM's own edits in a fight stay in that fight.
+ */
+async function saveOwnCharacter(
+  db: Queryable,
+  campaignId: string,
+  characterId: string | null,
+  action: EncounterAction
+) {
+  if (action.type !== "updateCombatant" || !characterId || !isCharacterDetails(action.changes)) {
+    return;
+  }
+
+  const ownerId = await findCampaignOwner(db, campaignId);
+
+  if (ownerId) {
+    await updateCharacter(db, ownerId, characterId, action.changes);
   }
 }
 
@@ -132,7 +154,7 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
           access.role === "player" &&
           !canPlayerDo(encounter.state, action, access.characterId)
         ) {
-          throw new HttpError(403, "You can only change your own character's HP and conditions");
+          throw new HttpError(403, "You can only change your own character");
         }
 
         // A retry of a change that did get through. Checked before the turn, which
@@ -165,6 +187,11 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
         // The reducer returns the same object when an action doesn't apply.
         if (state === encounter.state) {
           return toResponse(encounter, access);
+        }
+
+        // Before the combatants: deleting a character locks them in that order too.
+        if (access.role === "player") {
+          await saveOwnCharacter(client, encounter.campaignId, access.characterId, action);
         }
 
         const version = await saveEncounterChanges(client, encounter.id, encounter.state, state);

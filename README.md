@@ -91,7 +91,7 @@ The **Campaign** page has the encounters, players and join code. The DM can prep
 
 When the DM shows another fight, players' phones move to it by themselves. A phone that was closed or offline catches up when it's back.
 
-The list scrolls to whoever is up, and the bar below it shows who's next. Players follow the turn order and change their own character's HP, conditions and initiative. Monsters show only as healthy, bloodied or down. The API enforces this and never sends the numbers; the app only hides buttons that wouldn't work. The app reopens the encounter that was open last. On a new device, someone who only plays gets the one they joined.
+The list scrolls to whoever is up, and the bar below it shows who's next. Players follow the turn order and change their own character: HP, conditions, initiative, name and stats. Changes to the name and stats are saved to the party too, so they last beyond the fight. Monsters show only as healthy, bloodied or down. The API enforces this and never sends the numbers; the app only hides buttons that wouldn't work. The app reopens the encounter that was open last. On a new device, someone who only plays gets the one they joined.
 
 ### Finding the API
 

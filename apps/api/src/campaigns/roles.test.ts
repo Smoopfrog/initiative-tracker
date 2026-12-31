@@ -234,13 +234,37 @@ describe("what a player can change", () => {
     expect((await open(dm)).state.combatants[0]).toMatchObject({ id: "pip", initiative: 21 });
   });
 
+  it("is their own character's stats, in the fight and in the DM's library", async () => {
+    await pick(player, pipId);
+    const changes = { name: "Pippa", ac: 16, maxHp: 30 };
+    const response = await act(player, { type: "updateCombatant", id: "pip", changes });
+
+    expect(response.statusCode).toBe(200);
+    expect((await open(dm)).state.combatants).toContainEqual(
+      expect.objectContaining({ id: "pip", ...changes })
+    );
+    const library = (await dm.inject("/characters")).json().characters;
+    expect(library).toContainEqual(expect.objectContaining({ id: pipId, ...changes, initiativeBonus: 0 }));
+    expect(library).toContainEqual(expect.objectContaining({ id: lyraId, name: "Lyra", ac: 15 }));
+  });
+
+  it("isn't shared with the DM, whose edits in a fight stay in it", async () => {
+    await act(dm, { type: "updateCombatant", id: "pip", changes: { ac: 20 } });
+
+    expect((await dm.inject("/characters")).json().characters).toContainEqual(
+      expect.objectContaining({ id: pipId, ac: 15 })
+    );
+  });
+
   it.each<[string, EncounterAction]>([
     ["another player's character", damage("lyra")],
     ["anyone else's initiative", { type: "setInitiatives", initiatives: { pip: 21, ogre: 1 } }],
     ["a monster", damage("ogre")],
     ["whose turn it is", { type: "nextTurn" }],
     ["starting combat", { type: "startCombat" }],
-    ["their own max HP", { type: "updateCombatant", id: "pip", changes: { maxHp: 999 } }],
+    ["another character's stats", { type: "updateCombatant", id: "lyra", changes: { ac: 30 } }],
+    ["their character into an NPC", { type: "updateCombatant", id: "pip", changes: { kind: "npc" } }],
+    ["who their character is", { type: "updateCombatant", id: "pip", changes: { characterId: lyraId } }],
     ["who is in the fight", { type: "clearEncounter" }],
   ])("isn't %s", async (_, action) => {
     await pick(player, pipId);

@@ -20,6 +20,17 @@ export interface Character {
 /** Everything that can be edited after saving. */
 export type CharacterDetails = Omit<Character, "id" | "kind">;
 
+const CHARACTER_DETAILS: readonly string[] = [
+  "name",
+  "ac",
+  "maxHp",
+  "initiativeBonus",
+] satisfies (keyof CharacterDetails)[];
+
+/** Whether these changes, to a combatant or a character, are all to what a character has saved. */
+export const isCharacterDetails = (changes: object): changes is Partial<CharacterDetails> =>
+  Object.keys(changes).every((key) => CHARACTER_DETAILS.includes(key));
+
 export interface RosterState {
   /** Always sorted by name. */
   characters: Character[];
@@ -220,7 +231,7 @@ export function emptyCharacterForm(): CharacterFormValues {
   return { name: "", initiativeBonus: "", ac: "", maxHp: "" };
 }
 
-export function characterToForm(character: Character): CharacterFormValues {
+export function characterToForm(character: CharacterDetails): CharacterFormValues {
   return {
     name: character.name,
     initiativeBonus: String(character.initiativeBonus),

@@ -1,8 +1,14 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { combatantToForm, type Combatant, type CombatantChanges } from "@initiative/shared";
+import {
+  characterToForm,
+  combatantToForm,
+  type Combatant,
+  type CombatantChanges,
+} from "@initiative/shared";
 import { Button } from "@/components/Button";
+import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
 import { CombatantForm, useCombatantForm } from "@/components/CombatantForm";
 import { ConditionBadge } from "@/components/ConditionBadge";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -32,6 +38,7 @@ export default function EditCombatantScreen() {
 function EditCombatant({ combatant }: { combatant: Combatant }) {
   const { data, dispatch } = useEncounter();
   const scrollView = useRef<ScrollViewInstance>(null);
+  const scrollTo = (y: number) => scrollView.current?.scrollTo({ y, animated: true });
 
   return (
     <ScrollView
@@ -75,27 +82,71 @@ function EditCombatant({ combatant }: { combatant: Combatant }) {
       {data.role === "dm" ? (
         <DmDetails
           combatant={combatant}
-          scrollTo={(y) => scrollView.current?.scrollTo({ y, animated: true })}
+          scrollTo={scrollTo}
         />
-      ) : null}
+      ) : (
+        <PlayerDetails combatant={combatant} scrollTo={scrollTo} />
+      )}
     </ScrollView>
   );
 }
 
-interface DmDetailsProps {
+interface DetailsProps {
   combatant: Combatant;
   scrollTo: (y: number) => void;
 }
 
-/** Name, AC, max HP and removing them, which only the DM can do. */
-function DmDetails({ combatant, scrollTo }: DmDetailsProps) {
+/** Everything about them, and removing them. */
+function DmDetails({ combatant, scrollTo }: DetailsProps) {
   const { dispatch } = useDmEncounter();
-  const [original] = useState(combatant);
-  const detailsTop = useRef(0);
   const form = useCombatantForm(combatantToForm(combatant));
 
+  return (
+    <>
+      {combatant.kind === "pc" ? <PartySection combatant={combatant} /> : null}
+
+      <DetailsSection combatant={combatant} scrollTo={scrollTo} submit={form.submit}>
+        <CombatantForm form={form} />
+      </DetailsSection>
+
+      <ConfirmButton
+        label="Remove from encounter"
+        confirmLabel={`Tap again to remove ${combatant.name}`}
+        onConfirm={() => {
+          closeModal();
+          dispatch({ type: "removeCombatant", id: combatant.id });
+        }}
+      />
+    </>
+  );
+}
+
+/** A player's own character. The API saves these to the party too. */
+function PlayerDetails({ combatant, scrollTo }: DetailsProps) {
+  const form = useCharacterForm(characterToForm(combatant));
+
+  return (
+    <DetailsSection combatant={combatant} scrollTo={scrollTo} submit={form.submit}>
+      <CharacterForm form={form} />
+      <Text style={styles.none}>Saved for your next fights too.</Text>
+    </DetailsSection>
+  );
+}
+
+interface DetailsSectionProps extends DetailsProps {
+  /** The form's values, or null if something in it needs fixing. */
+  submit: () => CombatantChanges | null;
+  children: ReactNode;
+}
+
+/** Holds a form, and saves it with the button at the top right. */
+function DetailsSection({ combatant, scrollTo, submit, children }: DetailsSectionProps) {
+  const { dispatch } = useEncounter();
+  const [original] = useState(combatant);
+  const detailsTop = useRef(0);
+
   const save = () => {
-    const values = form.submit();
+    const values = submit();
 
     if (!values) {
       // The checkmark is always in view, but the form with the problem may not be.
@@ -117,8 +168,6 @@ function DmDetails({ combatant, scrollTo }: DmDetailsProps) {
     <>
       <HeaderSaveButton onPress={save} />
 
-      {combatant.kind === "pc" ? <PartySection combatant={combatant} /> : null}
-
       <View
         style={styles.section}
         onLayout={({ nativeEvent }) => {
@@ -128,17 +177,8 @@ function DmDetails({ combatant, scrollTo }: DmDetailsProps) {
         <Text style={styles.heading} accessibilityRole="header">
           Details
         </Text>
-        <CombatantForm form={form} />
+        {children}
       </View>
-
-      <ConfirmButton
-        label="Remove from encounter"
-        confirmLabel={`Tap again to remove ${combatant.name}`}
-        onConfirm={() => {
-          closeModal();
-          dispatch({ type: "removeCombatant", id: combatant.id });
-        }}
-      />
     </>
   );
 }

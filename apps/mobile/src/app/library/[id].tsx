@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
-import { characterToForm, type Character } from "@initiative/shared";
+import { characterToForm, type Character, type CharacterDetails } from "@initiative/shared";
 import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { MissingItem } from "@/components/MissingItem";
@@ -8,6 +9,7 @@ import { HeaderSaveButton } from "@/components/SaveButton";
 import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useRoster } from "@/state/AppDataProvider";
+import { changedFields } from "@/utils/changedFields";
 import { closeModal } from "@/utils/navigation";
 
 export default function EditCharacterScreen() {
@@ -25,6 +27,7 @@ export default function EditCharacterScreen() {
 
 function EditCharacter({ character }: { character: Character }) {
   const { dispatch } = useRoster();
+  const [original] = useState(character);
   const form = useCharacterForm(characterToForm(character));
 
   const save = () => {
@@ -34,7 +37,13 @@ function EditCharacter({ character }: { character: Character }) {
       return;
     }
 
-    dispatch({ type: "updateCharacter", id: character.id, changes: values });
+    // Leaves alone anything the player has changed meanwhile.
+    const changes = changedFields<CharacterDetails>(original, values);
+
+    if (Object.keys(changes).length > 0) {
+      dispatch({ type: "updateCharacter", id: character.id, changes });
+    }
+
     closeModal();
   };
 

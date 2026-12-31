@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { CombatantChanges } from "./combatant";
 import { encounterReducer, initialEncounterState, upNext, type EncounterAction } from "./encounter";
 import { canPlayerDo, playerReducer, toPlayerView } from "./playerView";
 
@@ -92,9 +93,22 @@ describe("canPlayerDo", () => {
 
   it("leaves turns and stats to the DM", () => {
     expect(canPlayerDo(state, { type: "nextTurn" }, "c-pip")).toBe(false);
-    expect(
-      canPlayerDo(state, { type: "updateCombatant", id: "pip", changes: { maxHp: 999 } }, "c-pip")
-    ).toBe(false);
+  });
+
+  it("allows their own character's details, but not who it is or its type", () => {
+    const update = (id: string, changes: CombatantChanges): EncounterAction => ({
+      type: "updateCombatant",
+      id,
+      changes,
+    });
+    const details = { name: "Pippa", ac: 16, maxHp: 30, initiativeBonus: 4 };
+
+    expect(canPlayerDo(state, update("pip", details), "c-pip")).toBe(true);
+    expect(canPlayerDo(state, update("lyra", details), "c-pip")).toBe(false);
+    expect(canPlayerDo(state, update("ogre", details), "c-pip")).toBe(false);
+    expect(canPlayerDo(state, update("pip", { ...details, kind: "npc" }), "c-pip")).toBe(false);
+    expect(canPlayerDo(state, update("pip", { characterId: "c-lyra" }), "c-pip")).toBe(false);
+    expect(canPlayerDo(state, update("pip", { hp: 5 }), "c-pip")).toBe(false);
   });
 });
 
@@ -105,6 +119,7 @@ describe("playerReducer", () => {
     { type: "applyDamage", id: "pip", amount: 5 },
     { type: "grantTempHp", id: "pip", amount: 4 },
     { type: "addCondition", id: "pip", condition: { name: "Prone" } },
+    { type: "updateCombatant", id: "pip", changes: { name: "Pippa", ac: 16, maxHp: 5 } },
     // First, tied with Lyra, between her and the ogre, and last.
     ...[25, 12, 10, 3].map(
       (initiative): EncounterAction => ({ type: "setInitiatives", initiatives: { pip: initiative } })
