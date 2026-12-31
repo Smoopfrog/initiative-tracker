@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { defaultCampaignSettings } from "@initiative/shared";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
 import { createTestPool, emptyTables } from "../test/testDatabase";
@@ -35,6 +36,7 @@ describe("campaigns", () => {
           id: encounter.campaignId,
           name: "dungeon-master's campaign",
           liveEncounterId: encounter.id,
+          settings: defaultCampaignSettings,
         },
       ],
       joined: [],
@@ -57,6 +59,24 @@ describe("campaigns", () => {
     expect((await create()).statusCode).toBe(409);
     expect((await dm.inject("/encounters")).json().encounters).toMatchObject([
       { campaignId: id, name: "First encounter", isLive: true },
+    ]);
+  });
+
+  it("have settings, which only their DM can change", async () => {
+    const { campaignId } = (await addEncounter(dm, {})).json();
+    const change = (user: TestUser, body: object) =>
+      user.inject({ method: "PATCH", url: `/campaigns/${campaignId}`, body });
+
+    expect((await change(player, { settings: { partyHp: false } })).statusCode).toBe(404);
+    expect((await change(dm, {})).statusCode).toBe(400);
+    expect((await change(dm, { settings: { partyHp: "no" } })).statusCode).toBe(400);
+    expect((await change(dm, { settings: { partyHp: false } })).statusCode).toBe(204);
+    expect((await change(dm, { settings: { monsterHealthBars: true } })).statusCode).toBe(204);
+    expect((await campaignsOf(dm)).campaigns).toMatchObject([
+      {
+        name: "dungeon-master's campaign",
+        settings: { ...defaultCampaignSettings, partyHp: false, monsterHealthBars: true },
+      },
     ]);
   });
 

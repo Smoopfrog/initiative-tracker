@@ -47,9 +47,9 @@ export default function CampaignScreen() {
       <CampaignPlayers />
       {campaign ? (
         <Button
-          label="Edit campaign"
+          label="Campaign settings"
           variant="secondary"
-          onPress={() => router.push("/edit-campaign")}
+          onPress={() => router.push("/campaign-settings")}
         />
       ) : null}
     </ScrollView>

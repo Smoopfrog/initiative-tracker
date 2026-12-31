@@ -41,8 +41,8 @@ export function CampaignPlayers() {
         Players
       </Text>
       <Text style={styles.text}>
-        Players see the turn order and every player character. They can change only their own
-        character, and never see a monster&apos;s HP or AC.
+        Players see the turn order and can change only their own character. They never see a
+        monster&apos;s numbers. Choose what else they see in Campaign settings.
       </Text>
 
       {data ? (

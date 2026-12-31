@@ -48,7 +48,7 @@ describe("withEncounter", () => {
 
   it("takes a newly picked character, which has no new version", () => {
     const asPlayer = (characterId: string | null) =>
-      ({ id: "e1", campaignId: "c1", name: "Ambush", version: 4, role: "player", characterId, state }) as const;
+      ({ id: "e1", campaignId: "c1", name: "Ambush", version: 4, role: "player", characterId, canEditStats: true, state }) as const;
     const before = toAppData([], asPlayer(null));
 
     expect(withEncounter(asPlayer("c-pip"))(before)).toMatchObject({ characterId: "c-pip" });

@@ -1,17 +1,27 @@
-import { isCustomCondition, type ActiveCondition, type Combatant } from "./combatant";
+import {
+  isCustomCondition,
+  type ActiveCondition,
+  type Combatant,
+  type CombatantKind,
+} from "./combatant";
 import { isCharacterDetails } from "./character";
 import { encounterReducer, initialEncounterState, type EncounterAction, type EncounterState } from "./encounter";
 import { getHpStatus, type HpStatus } from "./hp";
+import type { CampaignSettings } from "./settings";
 import { compareTurnOrder } from "./turnOrder";
 
-/** What a player sees of a monster: no numbers except its place in the order. */
+/** What a player sees of someone whose HP is secret: monsters, and maybe the rest of the party. */
 export interface HiddenCombatant {
   hidden: true;
   id: string;
   name: string;
-  kind: "npc";
+  kind: CombatantKind;
   initiative: number;
+  /** Only for player characters. */
+  ac?: number;
   hpStatus: HpStatus;
+  /** For a monster's health bar, if the campaign shows them. Rounded up to a multiple of 10. */
+  hpPercent?: number;
   conditions: ActiveCondition[];
 }
 
@@ -29,42 +39,72 @@ export const isPlayedBy = (
   combatant: VisibleCombatant,
   characterId: string | null
 ): combatant is Combatant =>
-  combatant.kind === "pc" && characterId !== null && combatant.characterId === characterId;
+  !combatant.hidden &&
+  combatant.kind === "pc" &&
+  characterId !== null &&
+  combatant.characterId === characterId;
 
-/** The encounter as a player may see it: player characters in full, and only the outline of NPCs. */
-export function toPlayerView(state: EncounterState): PlayerEncounterState {
+/** The encounter as the player of this character may see it: their own in full, and an outline of NPCs. */
+export function toPlayerView(
+  state: EncounterState,
+  settings: CampaignSettings,
+  characterId: string | null
+): PlayerEncounterState {
   return {
     ...state,
-    combatants: state.combatants.map((combatant) =>
-      combatant.kind === "pc" ? combatant : hide(combatant)
-    ),
+    combatants: state.combatants.map((combatant) => {
+      if (combatant.kind === "npc") {
+        return hideNpc(combatant, settings);
+      }
+
+      return settings.partyHp || isPlayedBy(combatant, characterId) ? combatant : hidePc(combatant);
+    }),
   };
 }
 
 /** Lists what to keep, so a field added to Combatant later stays secret until it's added here. */
-function hide(combatant: Combatant): HiddenCombatant {
-  return {
-    hidden: true,
-    id: combatant.id,
-    name: combatant.name,
-    kind: "npc",
-    initiative: combatant.initiative,
-    hpStatus: getHpStatus(combatant),
-    // Notes on a monster are the DM's own.
-    conditions: combatant.conditions.map((condition) =>
-      isCustomCondition(condition) ? { custom: true, name: condition.name } : condition
-    ),
-  };
-}
+const outline = (combatant: Combatant) => ({
+  hidden: true as const,
+  id: combatant.id,
+  name: combatant.name,
+  kind: combatant.kind,
+  initiative: combatant.initiative,
+  hpStatus: getHpStatus(combatant),
+});
+
+const hidePc = (combatant: Combatant): HiddenCombatant => ({
+  ...outline(combatant),
+  ac: combatant.ac,
+  conditions: combatant.conditions,
+});
+
+const hideNpc = (
+  combatant: Combatant,
+  { monsterConditions, monsterHealthBars }: CampaignSettings
+): HiddenCombatant => ({
+  ...outline(combatant),
+  // An exact share would give away the numbers to anyone who knows what a hit did.
+  ...(monsterHealthBars
+    ? { hpPercent: Math.ceil((combatant.hp / combatant.maxHp) * 10) * 10 }
+    : {}),
+  // Notes on a monster are the DM's own.
+  conditions: monsterConditions
+    ? combatant.conditions.map((condition) =>
+        isCustomCondition(condition) ? { custom: true, name: condition.name } : condition
+      )
+    : [],
+});
 
 /**
  * Players change only their own character. Not who it is or whether it's an NPC,
- * though: that decides who plays it. The DM can do anything.
+ * though: that decides who plays it. The DM can do anything, and can keep stats
+ * to themselves with `canEditStats`.
  */
 export function canPlayerDo(
   state: Pick<PlayerEncounterState, "combatants">,
   action: EncounterAction,
-  characterId: string | null
+  characterId: string | null,
+  canEditStats: boolean
 ): boolean {
   const isTheirs = (id: string) =>
     state.combatants.some((c) => c.id === id && isPlayedBy(c, characterId));
@@ -77,7 +117,7 @@ export function canPlayerDo(
     case "removeCondition":
       return isTheirs(action.id);
     case "updateCombatant":
-      return isTheirs(action.id) && isCharacterDetails(action.changes);
+      return canEditStats && isTheirs(action.id) && isCharacterDetails(action.changes);
     case "setInitiatives": {
       const ids = Object.keys(action.initiatives);
       return ids.length > 0 && ids.every(isTheirs);
@@ -104,9 +144,10 @@ export function canPlayerDo(
 export function playerReducer(
   state: PlayerEncounterState,
   action: EncounterAction,
-  characterId: string | null
+  characterId: string | null,
+  canEditStats: boolean
 ): PlayerEncounterState {
-  if (!canPlayerDo(state, action, characterId)) {
+  if (!canPlayerDo(state, action, characterId, canEditStats)) {
     return state;
   }
 
@@ -132,7 +173,7 @@ function replaceCombatant(state: PlayerEncounterState, changed: Combatant): Play
 }
 
 /**
- * A monster's bonus is secret, so a tie with one is a guess, in the player's
+ * A hidden combatant's bonus is secret, so a tie with one is a guess, in the player's
  * favor. The server knows, and its answer puts it right a moment later.
  */
 const goesBefore = (combatant: Combatant, other: VisibleCombatant) =>

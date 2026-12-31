@@ -15,8 +15,14 @@ import {
 type EncounterForRole =
   /** `isLive` is whether players can see the encounter. */
   | { role: "dm"; isLive: boolean; encounter: EncounterState }
-  /** `characterId` is null until they pick who they're playing. */
-  | { role: "player"; characterId: string | null; encounter: PlayerEncounterState };
+  | {
+      role: "player";
+      /** Null until they pick who they're playing. */
+      characterId: string | null;
+      /** The DM can keep names and stats to themselves. */
+      canEditStats: boolean;
+      encounter: PlayerEncounterState;
+    };
 
 /**
  * Everything the app shows. The library and the encounter share one state so
@@ -46,7 +52,12 @@ export function appReducer(state: AppData, { target, action }: AppAction): AppDa
   }
 
   if (state.role === "player") {
-    const encounter = playerReducer(state.encounter, action, state.characterId);
+    const encounter = playerReducer(
+      state.encounter,
+      action,
+      state.characterId,
+      state.canEditStats
+    );
     return encounter === state.encounter ? state : { ...state, encounter };
   }
 
@@ -63,7 +74,12 @@ export const encounterChange = (
 /** An encounter as the API sends it. */
 export type ApiEncounter = { id: string; campaignId: string; name: string; version: number } & (
   | { role: "dm"; isLive: boolean; state: EncounterState }
-  | { role: "player"; characterId: string | null; state: PlayerEncounterState }
+  | {
+      role: "player";
+      characterId: string | null;
+      canEditStats: boolean;
+      state: PlayerEncounterState;
+    }
 );
 
 const combine = (roster: RosterState, encounter: ApiEncounter): AppData => {
@@ -80,14 +96,15 @@ const combine = (roster: RosterState, encounter: ApiEncounter): AppData => {
         ...common,
         role: "player",
         characterId: encounter.characterId,
+        canEditStats: encounter.canEditStats,
         encounter: encounter.state,
       };
 };
 
 /**
  * Puts an encounter from the server into the app's data, unless that already has
- * something newer. Picking a character, renaming the encounter and
- * showing it to players don't change the version, so the same version can still
+ * something newer. Picking a character, renaming the encounter, showing it to
+ * players and campaign settings don't change the version, so the same version can still
  * bring news.
  */
 export const withEncounter =

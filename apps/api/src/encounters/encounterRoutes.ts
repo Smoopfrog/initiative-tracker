@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import {
   canPlayerDo,
   encounterReducer,
-  initialEncounterState,
   isCharacterDetails,
   type EncounterAction,
 } from "@initiative/shared";
@@ -26,7 +25,6 @@ import {
   renameEncounter,
   saveEncounterChanges,
   setLiveEncounter,
-  type Encounter,
 } from "./encounterRepository";
 import { toResponse, type EncounterResponse } from "./encounterResponse";
 
@@ -109,16 +107,18 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
         throw notFound("Campaign");
       }
 
-      return insertEncounter(client, user, id, name, wanted);
+      // Opened again for its campaign's settings.
+      return (
+        (await insertEncounter(client, user, id, name, wanted)) &&
+        loadEncounter(client, user.id, id, "SHARE")
+      );
     });
 
     if (!created) {
       throw new HttpError(409, "An encounter with that id already exists");
     }
 
-    const { campaignId, isLive } = created;
-    const encounter: Encounter = { id, campaignId, name, version: 1, state: initialEncounterState };
-    return reply.code(201).send(toResponse(encounter, { role: "dm", isLive }));
+    return reply.code(201).send(toResponse(created.encounter, created.access));
   });
 
   app.get("/encounters/:id", { schema: { params: idParams } }, async (request) => {
@@ -152,7 +152,12 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
 
         if (
           access.role === "player" &&
-          !canPlayerDo(encounter.state, action, access.characterId)
+          !canPlayerDo(
+            encounter.state,
+            action,
+            access.characterId,
+            encounter.settings.playersEditStats
+          )
         ) {
           throw new HttpError(403, "You can only change your own character");
         }

@@ -84,9 +84,9 @@ function EditCombatant({ combatant }: { combatant: Combatant }) {
           combatant={combatant}
           scrollTo={scrollTo}
         />
-      ) : (
+      ) : data.canEditStats ? (
         <PlayerDetails combatant={combatant} scrollTo={scrollTo} />
-      )}
+      ) : null}
     </ScrollView>
   );
 }

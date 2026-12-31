@@ -21,6 +21,7 @@ npm run test:watch -w @initiative/shared
 | `savedRoster.ts` | The same for the library |
 | `validation.ts` | Small checks for untrusted data, shared by both save formats |
 | `encounter.ts` | `encounterReducer`: every change to an encounter goes through it |
+| `settings.ts` | What a DM can choose for a campaign, and the defaults |
 | `playerView.ts` | What a player may see and change in a shared encounter |
 | `conditions.ts` | The 15 conditions and their descriptions |
 
@@ -49,7 +50,7 @@ dispatch({ type: "nextTurn" });
 
 **Turns and rounds**
 - Round 0 means combat hasn't started. `startCombat` gives the first combatant who can act round 1.
-- **NPCs at 0 HP are skipped.** Player characters at 0 HP still get their turn, because that's when they roll death saves. If every combatant is a downed NPC, turns move normally so combat never gets stuck.
+- **NPCs at 0 HP are skipped**, unless the campaign's settings say otherwise. Player characters at 0 HP still get their turn, because that's when they roll death saves. If every combatant is a downed NPC, turns move normally so combat never gets stuck.
 - Going past the last combatant starts the next round. Going back from the first combatant returns to the end of the previous round, but never before round 1.
 - If the active combatant is removed (for example, killed on their turn), the turn passes to the next one who can act. If that wraps around, a new round starts.
 - Removing everyone ends combat.

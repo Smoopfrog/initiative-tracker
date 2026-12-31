@@ -36,18 +36,24 @@ export function CombatantCard({
   onPressHp,
 }: CombatantCardProps) {
   const { name, kind, initiative, conditions } = combatant;
-  // Players don't get a monster's numbers.
+  // Players don't get a monster's numbers, and maybe not each other's.
   const numbers = combatant.hidden ? null : combatant;
   const status = combatant.hidden ? combatant.hpStatus : getHpStatus(combatant);
+
+  const { ac } = combatant;
+  const hpPercent = combatant.hidden
+    ? combatant.hpPercent
+    : Math.round((combatant.hp / combatant.maxHp) * 100);
 
   const description = [
     name,
     isMine && "your character",
     kind === "pc" ? "player character" : "NPC",
     `initiative ${initiative}`,
-    numbers && `AC ${numbers.ac}`,
+    ac !== undefined && `AC ${ac}`,
     numbers && `${numbers.hp} of ${numbers.maxHp} HP`,
     numbers && numbers.tempHp > 0 && `${numbers.tempHp} temporary HP`,
+    combatant.hidden && hpPercent !== undefined && `about ${hpPercent}% health`,
     (!numbers || status !== "healthy") && status,
     ...conditions.map(conditionLabel),
     isActive && "current turn",
@@ -101,13 +107,13 @@ export function CombatantCard({
           tabIndex={-1}
           style={({ pressed }) => [styles.hp, pressed && styles.pressed]}
         >
-          {numbers ? (
+          {hpPercent !== undefined ? (
             <View style={styles.hpTrack}>
               <View
                 style={[
                   styles.hpFill,
                   {
-                    width: `${Math.round((numbers.hp / numbers.maxHp) * 100)}%`,
+                    width: `${hpPercent}%`,
                     backgroundColor: hpColor[status],
                   },
                 ]}
@@ -142,9 +148,9 @@ export function CombatantCard({
         )}
       </View>
 
-      {numbers ? (
+      {ac !== undefined ? (
         <View style={styles.ac}>
-          <Text style={styles.acValue}>{numbers.ac}</Text>
+          <Text style={styles.acValue}>{ac}</Text>
           <Text style={styles.caption}>AC</Text>
         </View>
       ) : null}

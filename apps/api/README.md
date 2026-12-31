@@ -43,7 +43,7 @@ Settings are environment variables, all optional:
 | `DELETE /characters/:id` | Remove a character (fights already going keep their copy) |
 | `GET /campaigns` | The `campaigns` you run, and the ones you `joined` as a player |
 | `POST /campaigns` | Start a campaign, with an empty encounter in it |
-| `PATCH /campaigns/:id` | Rename a campaign |
+| `PATCH /campaigns/:id` | Change a campaign's `name`, or any of its `settings` |
 | `DELETE /campaigns/:id` | Delete a campaign with its encounters and party |
 | `GET /encounters` | Your own `encounters`, and the live one of each campaign you `joined` |
 | `POST /encounters` | Start an empty encounter, in the campaign given by `campaignId` or else your first |
@@ -119,6 +119,7 @@ The SRD's license (CC BY 4.0) requires credit, which is the `attribution` text i
 - **Random session tokens, not JWTs.** Each request looks the token up, which costs one quick query but means signing out really cancels it. A JWT stays valid until it expires.
 - **Passwords use scrypt, tokens use SHA-256.** Passwords are guessable, so their hash has to be slow. Tokens are long and random, so a fast hash is enough.
 - **Someone else's data answers 404, not 403**, so the API doesn't confirm that an id exists.
+- **Campaign settings are applied here, not in the app.** With party HP turned off, for example, the numbers aren't sent at all. A monster's health bar is rounded up to the nearest 10%, because an exact share plus the damage of one hit would give away its max HP.
 - **Monster stats never reach a player's phone.** Hiding them only on screen would leave them in the response for anyone who looks. Every encounter leaves the API through one function, `toResponse`, which cuts it down for players.
 - **WebSockets only send updates out.** Changes still go over HTTP, which already has validation, status codes and safe retries. Over a socket, all of that would have to be built again.
 - **Updates carry the whole encounter, not the change.** It is small, and a missed update is fixed by the next one. Players also could not replay a change to a monster whose numbers they do not have.

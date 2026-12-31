@@ -1,6 +1,20 @@
 import { randomUUID } from "node:crypto";
+import type { CampaignSettings } from "@initiative/shared";
 import type { User } from "../auth/authRepository";
 import type { Queryable } from "../db";
+
+/** SQL for a campaigns row `p` as CampaignSettings. */
+export const SETTINGS = `json_build_object(
+  'monsterHealthBars', p.monster_health_bars,
+  'monsterConditions', p.monster_conditions,
+  'partyHp', p.party_hp,
+  'playersEditStats', p.players_edit_stats,
+  'skipDownedMonsters', p.skip_downed_monsters
+)`;
+
+export interface OwnCampaign extends CampaignSummary {
+  settings: CampaignSettings;
+}
 
 export interface CampaignSummary {
   id: string;
@@ -15,10 +29,10 @@ export interface JoinedCampaign extends CampaignSummary {
 }
 
 /** The campaigns this user runs. Oldest first. */
-export async function listCampaigns(db: Queryable, ownerId: string): Promise<CampaignSummary[]> {
-  const { rows } = await db.query<CampaignSummary>(
-    `SELECT id, name, live_encounter_id AS "liveEncounterId"
-     FROM campaigns WHERE owner_id = $1
+export async function listCampaigns(db: Queryable, ownerId: string): Promise<OwnCampaign[]> {
+  const { rows } = await db.query<OwnCampaign>(
+    `SELECT id, name, live_encounter_id AS "liveEncounterId", ${SETTINGS} AS settings
+     FROM campaigns p WHERE owner_id = $1
      ORDER BY created_at, id`,
     [ownerId]
   );
@@ -65,16 +79,32 @@ export async function insertCampaign(
   return rowCount === 1;
 }
 
-/** Returns false if this owner has no such campaign. */
-export async function renameCampaign(
+/** Changes only what's given. Returns false if this owner has no such campaign. */
+export async function updateCampaign(
   db: Queryable,
   ownerId: string,
   id: string,
-  name: string
+  { name, settings = {} }: { name?: string; settings?: Partial<CampaignSettings> }
 ): Promise<boolean> {
   const { rowCount } = await db.query(
-    "UPDATE campaigns SET name = $3 WHERE id = $1 AND owner_id = $2",
-    [id, ownerId, name]
+    `UPDATE campaigns SET
+       name = COALESCE($3, name),
+       monster_health_bars = COALESCE($4, monster_health_bars),
+       monster_conditions = COALESCE($5, monster_conditions),
+       party_hp = COALESCE($6, party_hp),
+       players_edit_stats = COALESCE($7, players_edit_stats),
+       skip_downed_monsters = COALESCE($8, skip_downed_monsters)
+     WHERE id = $1 AND owner_id = $2`,
+    [
+      id,
+      ownerId,
+      name,
+      settings.monsterHealthBars,
+      settings.monsterConditions,
+      settings.partyHp,
+      settings.playersEditStats,
+      settings.skipDownedMonsters,
+    ]
   );
   return rowCount === 1;
 }

@@ -2,12 +2,13 @@ import {
   isCustomCondition,
   sortByTurnOrder,
   type ActiveCondition,
+  type CampaignSettings,
   type Combatant,
   type DndConditionName,
   type EncounterState,
 } from "@initiative/shared";
 import type { User } from "../auth/authRepository";
-import { findOrCreateCampaign } from "../campaigns/campaignRepository";
+import { findOrCreateCampaign, SETTINGS } from "../campaigns/campaignRepository";
 import type { Queryable } from "../db";
 import { findAccess, type Access } from "./access";
 
@@ -18,6 +19,8 @@ export interface Encounter {
   /** Goes up by one with every change. */
   version: number;
   state: EncounterState;
+  /** Its campaign's. */
+  settings: CampaignSettings;
 }
 
 /** An encounter, and what the user who asked for it may do. */
@@ -230,9 +233,13 @@ export async function readEncounter(
     round: number;
     activeCombatantId: string | null;
     version: number;
+    settings: CampaignSettings;
   }>(
-    `SELECT campaign_id AS "campaignId", name, round, active_combatant_id AS "activeCombatantId", version
-     FROM encounters WHERE id = $1 FOR ${lock}`,
+    `SELECT e.campaign_id AS "campaignId", e.name, e.round,
+            e.active_combatant_id AS "activeCombatantId", e.version, ${SETTINGS} AS settings
+     FROM encounters e
+     JOIN campaigns p ON p.id = e.campaign_id
+     WHERE e.id = $1 FOR ${lock} OF e`,
     [id]
   );
   const row = encounters.rows[0];
@@ -266,10 +273,12 @@ export async function readEncounter(
     campaignId: row.campaignId,
     name: row.name,
     version: row.version,
+    settings: row.settings,
     state: {
       combatants: sortByTurnOrder(combatants.rows.map(toCombatant)),
       round: row.round,
       activeCombatantId: row.activeCombatantId,
+      ...(row.settings.skipDownedMonsters ? {} : { downedNpcsTakeTurns: true }),
     },
   };
 }

@@ -106,6 +106,7 @@ export {
   type RosterLoadResult,
   type SavedRoster,
 } from "./savedRoster";
+export { defaultCampaignSettings, type CampaignSettings } from "./settings";
 export {
   canPlayerDo,
   isPlayedBy,

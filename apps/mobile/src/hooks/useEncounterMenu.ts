@@ -51,6 +51,11 @@ export function useEncounterMenu() {
       icon: "map",
       onPress: () => router.push("/campaign"),
     },
+    {
+      label: "Campaign settings",
+      icon: "gearshape",
+      onPress: () => router.push("/campaign-settings"),
+    },
   ];
 
   // These are groups so they take a second tap: a slip would give the fight away, or wipe it.

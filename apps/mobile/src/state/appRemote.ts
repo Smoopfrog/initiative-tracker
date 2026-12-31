@@ -1,4 +1,4 @@
-import type { Character, EncounterAction, EncounterState, RosterAction } from "@initiative/shared";
+import type { CampaignSettings, Character, EncounterAction, EncounterState, RosterAction } from "@initiative/shared";
 import { ApiError } from "@/api/errors";
 import type { Remote } from "@/sync/createSyncedStore";
 import { appReducer, toAppData, withEncounter, type ApiEncounter, type AppAction, type AppData } from "./appData";
@@ -60,7 +60,12 @@ export async function loadAppData(request: ApiRequest, encounterId?: string): Pr
 
 /** GET /campaigns: the ones the user runs, and the ones they joined. */
 export interface CampaignList {
-  campaigns: { id: string; name: string; liveEncounterId: string | null }[];
+  campaigns: {
+    id: string;
+    name: string;
+    liveEncounterId: string | null;
+    settings: CampaignSettings;
+  }[];
   joined: { id: string; name: string; dm: string; liveEncounterId: string | null }[];
 }
 

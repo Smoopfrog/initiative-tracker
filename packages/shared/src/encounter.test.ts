@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   encounterReducer,
   initialEncounterState,
+  upNext,
   type EncounterAction,
   type EncounterState,
 } from "./encounter";
@@ -435,5 +436,33 @@ describe("clearEncounter", () => {
     expect(encounterReducer(initialEncounterState, { type: "clearEncounter" })).toBe(
       initialEncounterState
     );
+  });
+});
+
+describe("downedNpcsTakeTurns", () => {
+  const start: EncounterState = {
+    ...[
+      { type: "addCombatant", combatant: { id: "a", name: "A", kind: "pc", initiative: 20 } },
+      { type: "addCombatant", combatant: { id: "b", name: "B", kind: "npc", initiative: 10 } },
+      { type: "applyDamage", id: "b", amount: 999 },
+      { type: "startCombat" },
+    ].reduce((state, action) => encounterReducer(state, action as EncounterAction), initialEncounterState),
+    downedNpcsTakeTurns: true,
+  };
+
+  it("gives NPCs at 0 HP their turn, forwards and back", () => {
+    const next = encounterReducer(start, { type: "nextTurn" });
+    const around = encounterReducer(next, { type: "nextTurn" });
+
+    expect(upNext(start)?.id).toBe("b");
+    expect(next.activeCombatantId).toBe("b");
+    expect(encounterReducer(around, { type: "previousTurn" }).activeCombatantId).toBe("b");
+  });
+
+  it("is kept when the encounter is cleared", () => {
+    expect(encounterReducer(start, { type: "clearEncounter" })).toEqual({
+      ...initialEncounterState,
+      downedNpcsTakeTurns: true,
+    });
   });
 });

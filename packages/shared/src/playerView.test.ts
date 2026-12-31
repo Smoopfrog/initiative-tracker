@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { CombatantChanges } from "./combatant";
-import { encounterReducer, initialEncounterState, upNext, type EncounterAction } from "./encounter";
+import { encounterReducer, initialEncounterState, upNext, type EncounterAction, type EncounterState } from "./encounter";
 import { canPlayerDo, playerReducer, toPlayerView } from "./playerView";
+import { defaultCampaignSettings, type CampaignSettings } from "./settings";
 
 const build = (...actions: EncounterAction[]) =>
   actions.reduce(encounterReducer, initialEncounterState);
@@ -26,9 +27,16 @@ const state = build(
   { type: "startCombat" }
 );
 
+/** What Pip's player sees. */
+const playersView = (
+  encounter: EncounterState,
+  settings: Partial<CampaignSettings> = {},
+  characterId: string | null = "c-pip"
+) => toPlayerView(encounter, { ...defaultCampaignSettings, ...settings }, characterId);
+
 describe("toPlayerView", () => {
   it("shows player characters in full, and only the outline of a monster", () => {
-    const view = toPlayerView(state);
+    const view = playersView(state);
 
     expect(view).toMatchObject({ round: 1, activeCombatantId: "pip" });
     expect(view.combatants.slice(0, 3)).toEqual(state.combatants.slice(0, 3));
@@ -45,7 +53,7 @@ describe("toPlayerView", () => {
 
   it("doesn't change the DM's state", () => {
     const before = structuredClone(state);
-    toPlayerView(state);
+    playersView(state);
     expect(state).toEqual(before);
   });
 
@@ -56,8 +64,63 @@ describe("toPlayerView", () => {
       changes: { kind: "npc" },
     });
 
-    expect(toPlayerView(turned).combatants[0]).not.toHaveProperty("hp");
-    expect(canPlayerDo(turned, { type: "heal", id: "pip", amount: 5 }, "c-pip")).toBe(false);
+    expect(playersView(turned).combatants[0]).not.toHaveProperty("hp");
+    expect(canPlayerDo(turned, { type: "heal", id: "pip", amount: 5 }, "c-pip", true)).toBe(false);
+  });
+});
+
+describe("campaign settings", () => {
+  const find = (view: ReturnType<typeof playersView>, id: string) =>
+    view.combatants.find((c) => c.id === id);
+
+  it("can show a monster's health bar, rounded so it doesn't give away the numbers", () => {
+    const percent = (damage: number) => {
+      const hurt = encounterReducer(state, { type: "applyDamage", id: "ogre", amount: damage });
+      const ogre = find(playersView(hurt, { monsterHealthBars: true }), "ogre");
+      expect(ogre).not.toHaveProperty("hp");
+      return ogre?.hidden && ogre.hpPercent;
+    };
+
+    // 22, 1 and 0 of 59 HP: anyone still standing has some bar left.
+    expect([percent(0), percent(21), percent(22)]).toEqual([40, 10, 0]);
+    expect(find(playersView(state), "ogre")).not.toHaveProperty("hpPercent");
+  });
+
+  it("can hide monsters' conditions, but not the party's", () => {
+    const prone = encounterReducer(state, {
+      type: "addCondition",
+      id: "lyra",
+      condition: { name: "Prone" },
+    });
+    const view = playersView(prone, { monsterConditions: false });
+
+    expect(find(view, "ogre")?.conditions).toEqual([]);
+    expect(find(view, "lyra")?.conditions).toEqual([{ name: "Prone" }]);
+  });
+
+  it("can hide the HP of the party, except the player's own", () => {
+    const view = playersView(state, { partyHp: false });
+
+    expect(find(view, "pip")).toEqual(state.combatants[0]);
+    expect(find(view, "lyra")).toEqual({
+      hidden: true,
+      id: "lyra",
+      name: "Lyra",
+      kind: "pc",
+      initiative: 12,
+      ac: 10,
+      hpStatus: "healthy",
+      conditions: [],
+    });
+    expect(find(playersView(state, { partyHp: false }, null), "pip")).not.toHaveProperty("hp");
+  });
+
+  it("can stop players editing stats, but not their HP", () => {
+    const edit: EncounterAction = { type: "updateCombatant", id: "pip", changes: { ac: 16 } };
+    const damage: EncounterAction = { type: "applyDamage", id: "pip", amount: 5 };
+
+    expect(canPlayerDo(state, edit, "c-pip", false)).toBe(false);
+    expect(canPlayerDo(state, damage, "c-pip", false)).toBe(true);
   });
 });
 
@@ -65,17 +128,17 @@ describe("canPlayerDo", () => {
   const damage = (id: string): EncounterAction => ({ type: "applyDamage", id, amount: 5 });
 
   it("allows HP and conditions on their own character only", () => {
-    expect(canPlayerDo(state, damage("pip"), "c-pip")).toBe(true);
-    expect(canPlayerDo(state, { type: "removeCondition", id: "pip", name: "Prone" }, "c-pip")).toBe(true);
+    expect(canPlayerDo(state, damage("pip"), "c-pip", true)).toBe(true);
+    expect(canPlayerDo(state, { type: "removeCondition", id: "pip", name: "Prone" }, "c-pip", true)).toBe(true);
 
     for (const id of ["lyra", "ogre", "extra", "nobody"]) {
-      expect(canPlayerDo(state, damage(id), "c-pip"), id).toBe(false);
+      expect(canPlayerDo(state, damage(id), "c-pip", true), id).toBe(false);
     }
   });
 
   it("allows nothing until they pick a character, even on a combatant with no character", () => {
-    expect(canPlayerDo(state, damage("pip"), null)).toBe(false);
-    expect(canPlayerDo(state, damage("extra"), null)).toBe(false);
+    expect(canPlayerDo(state, damage("pip"), null, true)).toBe(false);
+    expect(canPlayerDo(state, damage("extra"), null, true)).toBe(false);
   });
 
   it("allows setting initiative for their own character, and nobody else's", () => {
@@ -84,15 +147,15 @@ describe("canPlayerDo", () => {
       initiatives,
     });
 
-    expect(canPlayerDo(state, set({ pip: 15 }), "c-pip")).toBe(true);
-    expect(canPlayerDo(state, set({ pip: 15, ogre: 1 }), "c-pip")).toBe(false);
-    expect(canPlayerDo(state, set({ lyra: 1 }), "c-pip")).toBe(false);
-    expect(canPlayerDo(state, set({ pip: 15 }), null)).toBe(false);
-    expect(canPlayerDo(state, set({}), "c-pip")).toBe(false);
+    expect(canPlayerDo(state, set({ pip: 15 }), "c-pip", true)).toBe(true);
+    expect(canPlayerDo(state, set({ pip: 15, ogre: 1 }), "c-pip", true)).toBe(false);
+    expect(canPlayerDo(state, set({ lyra: 1 }), "c-pip", true)).toBe(false);
+    expect(canPlayerDo(state, set({ pip: 15 }), null, true)).toBe(false);
+    expect(canPlayerDo(state, set({}), "c-pip", true)).toBe(false);
   });
 
   it("leaves turns and stats to the DM", () => {
-    expect(canPlayerDo(state, { type: "nextTurn" }, "c-pip")).toBe(false);
+    expect(canPlayerDo(state, { type: "nextTurn" }, "c-pip", true)).toBe(false);
   });
 
   it("allows their own character's details, but not who it is or its type", () => {
@@ -103,17 +166,17 @@ describe("canPlayerDo", () => {
     });
     const details = { name: "Pippa", ac: 16, maxHp: 30, initiativeBonus: 4 };
 
-    expect(canPlayerDo(state, update("pip", details), "c-pip")).toBe(true);
-    expect(canPlayerDo(state, update("lyra", details), "c-pip")).toBe(false);
-    expect(canPlayerDo(state, update("ogre", details), "c-pip")).toBe(false);
-    expect(canPlayerDo(state, update("pip", { ...details, kind: "npc" }), "c-pip")).toBe(false);
-    expect(canPlayerDo(state, update("pip", { characterId: "c-lyra" }), "c-pip")).toBe(false);
-    expect(canPlayerDo(state, update("pip", { hp: 5 }), "c-pip")).toBe(false);
+    expect(canPlayerDo(state, update("pip", details), "c-pip", true)).toBe(true);
+    expect(canPlayerDo(state, update("lyra", details), "c-pip", true)).toBe(false);
+    expect(canPlayerDo(state, update("ogre", details), "c-pip", true)).toBe(false);
+    expect(canPlayerDo(state, update("pip", { ...details, kind: "npc" }), "c-pip", true)).toBe(false);
+    expect(canPlayerDo(state, update("pip", { characterId: "c-lyra" }), "c-pip", true)).toBe(false);
+    expect(canPlayerDo(state, update("pip", { hp: 5 }), "c-pip", true)).toBe(false);
   });
 });
 
 describe("playerReducer", () => {
-  const view = toPlayerView(state);
+  const view = playersView(state);
 
   it.each<EncounterAction>([
     { type: "applyDamage", id: "pip", amount: 5 },
@@ -125,8 +188,8 @@ describe("playerReducer", () => {
       (initiative): EncounterAction => ({ type: "setInitiatives", initiatives: { pip: initiative } })
     ),
   ])("shows what the DM's phone and the server will: $type", (action) => {
-    expect(playerReducer(view, action, "c-pip")).toEqual(
-      toPlayerView(encounterReducer(state, action))
+    expect(playerReducer(view, action, "c-pip", true)).toEqual(
+      playersView(encounterReducer(state, action))
     );
   });
 
@@ -141,14 +204,14 @@ describe("playerReducer", () => {
     ];
 
     for (const action of actions) {
-      expect(playerReducer(view, action, "c-pip"), action.type).toBe(view);
+      expect(playerReducer(view, action, "c-pip", true), action.type).toBe(view);
     }
   });
 });
 
 describe("upNext", () => {
   const nextId = (...actions: EncounterAction[]) =>
-    upNext(toPlayerView(actions.reduce(encounterReducer, state)))?.id;
+    upNext(playersView(actions.reduce(encounterReducer, state)))?.id;
   const next: EncounterAction = { type: "nextTurn" };
 
   it("is whoever comes after the current turn, wrapping to the next round", () => {
@@ -164,9 +227,14 @@ describe("upNext", () => {
       const after = encounterReducer(current, next);
 
       expect(upNext(current)?.id).toBe(after.activeCombatantId);
-      expect(upNext(toPlayerView(current))?.id).toBe(after.activeCombatantId);
+      expect(upNext(playersView(current))?.id).toBe(after.activeCombatantId);
       current = after;
     }
+  });
+
+  it("still counts a player character who is down, even with their HP hidden", () => {
+    const down = encounterReducer(state, { type: "applyDamage", id: "lyra", amount: 100 });
+    expect(upNext(playersView(down, { partyHp: false }))?.id).toBe("lyra");
   });
 
   it("is nobody before combat, or when no one else is left", () => {

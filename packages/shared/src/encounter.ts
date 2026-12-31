@@ -19,6 +19,8 @@ export interface EncounterState {
   round: number;
   /** Whose turn it is, or null when combat hasn't started. */
   activeCombatantId: string | null;
+  /** The campaign's setting, filled in by the API. Left out, NPCs at 0 HP are skipped. */
+  downedNpcsTakeTurns?: boolean;
 }
 
 export type EncounterAction =
@@ -102,7 +104,7 @@ export function encounterReducer(
         return state;
       }
 
-      const first = findTurn(state.combatants, -1, 1);
+      const first = findTurn(state, -1, 1);
 
       return {
         ...state,
@@ -126,7 +128,9 @@ export function encounterReducer(
       return removeWhere(state, (c) => c.kind === "npc");
 
     case "clearEncounter":
-      return state.combatants.length === 0 && state.round === 0 ? state : initialEncounterState;
+      return state.combatants.length === 0 && state.round === 0
+        ? state
+        : { ...state, ...initialEncounterState };
 
     default:
       // A compile error here means an action type isn't handled above.
@@ -140,15 +144,16 @@ function activeIndex(state: EncounterState): number {
 }
 
 /**
- * Whether a combatant gets a turn. NPCs at 0 HP are skipped; player characters
- * at 0 HP still get their turn, because that's when they roll death saves.
+ * Whether a combatant gets a turn. NPCs at 0 HP are skipped, unless the campaign
+ * says otherwise; player characters at 0 HP still get their turn, because that's
+ * when they roll death saves.
  */
-export function canTakeTurn(combatant: VisibleCombatant): boolean {
-  if (combatant.hidden) {
-    return combatant.hpStatus !== "down";
+export function canTakeTurn(combatant: VisibleCombatant, downedNpcsTakeTurns = false): boolean {
+  if (combatant.kind === "pc" || downedNpcsTakeTurns) {
+    return true;
   }
 
-  return combatant.kind === "pc" || combatant.hp > 0;
+  return combatant.hidden ? combatant.hpStatus !== "down" : combatant.hp > 0;
 }
 
 /**
@@ -162,7 +167,7 @@ export function upNext(state: PlayerEncounterState): VisibleCombatant | null {
     return null;
   }
 
-  const next = findTurn(state.combatants, index, 1);
+  const next = findTurn(state, index, 1);
 
   return next && next.index !== index ? state.combatants[next.index] : null;
 }
@@ -199,20 +204,20 @@ function step<C extends VisibleCombatant>(
  * who can't take a turn, unless nobody can, so combat never gets stuck.
  */
 function findTurn<C extends VisibleCombatant>(
-  combatants: readonly C[],
+  { combatants, downedNpcsTakeTurns }: { combatants: C[]; downedNpcsTakeTurns?: boolean },
   from: number,
   direction: 1 | -1,
   allowed: (combatant: C) => boolean = () => true
 ): TurnPosition | null {
   return (
-    step(combatants, from, direction, (c) => allowed(c) && canTakeTurn(c)) ??
+    step(combatants, from, direction, (c) => allowed(c) && canTakeTurn(c, downedNpcsTakeTurns)) ??
     step(combatants, from, direction, allowed)
   );
 }
 
 function nextTurn(state: EncounterState): EncounterState {
   const index = activeIndex(state);
-  const next = state.round > 0 && index !== -1 && findTurn(state.combatants, index, 1);
+  const next = state.round > 0 && index !== -1 && findTurn(state, index, 1);
 
   if (!next) {
     return state;
@@ -228,7 +233,7 @@ function nextTurn(state: EncounterState): EncounterState {
 function previousTurn(state: EncounterState): EncounterState {
   const index = activeIndex(state);
   const previous =
-    state.round > 0 && index !== -1 && findTurn(state.combatants, index, -1);
+    state.round > 0 && index !== -1 && findTurn(state, index, -1);
 
   // Going back past the top of round 1 would be before combat started.
   if (!previous || (previous.wrapped && state.round === 1)) {
@@ -291,7 +296,7 @@ function removeWhere(
   }
 
   // `remaining` isn't empty, so someone is always found.
-  const next = findTurn(state.combatants, index, 1, (c) => !shouldRemove(c))!;
+  const next = findTurn(state, index, 1, (c) => !shouldRemove(c))!;
 
   return {
     ...state,

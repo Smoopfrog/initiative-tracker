@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { EncounterAction } from "@initiative/shared";
+import type { CampaignSettings, EncounterAction } from "@initiative/shared";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
 import { createTestPool, emptyTables } from "../test/testDatabase";
@@ -288,5 +288,46 @@ describe("what a player can change", () => {
   it("doesn't include deleting the encounter", async () => {
     const response = await player.inject({ method: "DELETE", url: `/encounters/${id}` });
     expect(response.statusCode).toBe(404);
+  });
+});
+
+describe("campaign settings", () => {
+  const set = (settings: Partial<CampaignSettings>) =>
+    dm.inject({ method: "PATCH", url: `/campaigns/${campaignId}`, body: { settings } });
+  const see = async (user: TestUser, target: string) =>
+    (await open(user)).state.combatants.find((c: { id: string }) => c.id === target);
+
+  it("decide what players see, but not what the DM sees", async () => {
+    await pick(player, pipId);
+    await act(dm, { type: "addCondition", id: "ogre", condition: { name: "Prone" } });
+    await set({ monsterHealthBars: true, monsterConditions: false, partyHp: false });
+
+    expect(await see(player, "ogre")).toMatchObject({ hpPercent: 100, conditions: [] });
+    expect(await see(player, "ogre")).not.toHaveProperty("hp");
+    expect(await see(player, "lyra")).not.toHaveProperty("hp");
+    expect(await see(player, "pip")).toMatchObject({ hp: 27 });
+    expect(await see(dm, "ogre")).toMatchObject({ hp: 59, conditions: [{ name: "Prone" }] });
+    expect(await see(dm, "lyra")).toMatchObject({ hp: 27 });
+  });
+
+  it("can stop players editing stats", async () => {
+    await pick(player, pipId);
+    await set({ playersEditStats: false });
+    const edit: EncounterAction = { type: "updateCombatant", id: "pip", changes: { ac: 16 } };
+
+    expect((await open(player)).canEditStats).toBe(false);
+    expect((await act(player, edit)).statusCode).toBe(403);
+    expect((await act(player, damage("pip"))).statusCode).toBe(200);
+    expect((await act(dm, edit)).statusCode).toBe(200);
+  });
+
+  it("can give downed monsters a turn", async () => {
+    await act(dm, { type: "applyDamage", id: "ogre", amount: 100 });
+    await act(dm, { type: "startCombat" });
+    await set({ skipDownedMonsters: false });
+    await act(dm, { type: "nextTurn" });
+    const response = await act(dm, { type: "nextTurn" });
+
+    expect(response.json().state.activeCombatantId).toBe("ogre");
   });
 });

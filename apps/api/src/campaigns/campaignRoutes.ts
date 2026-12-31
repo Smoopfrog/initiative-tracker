@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { CampaignSettings } from "@initiative/shared";
 import { z } from "zod";
 import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
@@ -13,11 +14,22 @@ import {
   listCampaigns,
   listJoinedCampaigns,
   ownsCampaign,
-  renameCampaign,
+  updateCampaign,
 } from "./campaignRepository";
 
 const createBody = z.object({ id: z.uuid().optional(), name: nameSchema });
-const renameBody = z.object({ name: nameSchema });
+const settingsSchema = z.object({
+  monsterHealthBars: z.boolean(),
+  monsterConditions: z.boolean(),
+  partyHp: z.boolean(),
+  playersEditStats: z.boolean(),
+  skipDownedMonsters: z.boolean(),
+}) satisfies z.ZodType<CampaignSettings>;
+
+const updateBody = z
+  .object({ name: nameSchema, settings: settingsSchema.partial() })
+  .partial()
+  .refine(({ name, settings }) => name || settings, "Give a name or settings to change");
 
 export function campaignRoutes(app: App, pool: Pool, live: LiveEncounters) {
   /** `campaigns` are the ones the user runs, `joined` the ones they play in. */
@@ -50,14 +62,16 @@ export function campaignRoutes(app: App, pool: Pool, live: LiveEncounters) {
 
   app.patch(
     "/campaigns/:id",
-    { schema: { params: idParams, body: renameBody } },
+    { schema: { params: idParams, body: updateBody } },
     async (request, reply) => {
       const { id } = request.params;
 
-      if (!(await renameCampaign(pool, getUser(request).id, id, request.body.name))) {
+      if (!(await updateCampaign(pool, getUser(request).id, id, request.body))) {
         throw notFound("Campaign");
       }
 
+      // Settings change what players see.
+      live.refreshCampaign(id);
       return reply.code(204).send();
     }
   );
