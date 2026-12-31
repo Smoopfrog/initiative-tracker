@@ -37,7 +37,9 @@ Settings are environment variables, all optional:
 | `POST /auth/sign-in` | Returns a token |
 | `GET /auth/me` | Who the token belongs to |
 | `POST /auth/sign-out` | Cancel the token |
-| `GET /characters` | The DM's library, player characters and NPCs, sorted by name. With `?campaignId=…`, only that campaign's party and the NPCs |
+| `GET /my-characters` | The characters you play, which aren't part of any campaign, and where each one is played |
+| `PUT /my-characters/:id` | Create one, or replace it |
+| `GET /characters` | The DM's library: player characters, including ones players brought (with a `player`), and NPCs, sorted by name. With `?campaignId=…`, only that campaign's party and the NPCs |
 | `POST /characters` | Add a character (`kind` is `pc` or `npc`, and can't change later). A player character joins the party of `campaignId`, or else of your first campaign |
 | `PATCH /characters/:id` | Change some of a character's fields |
 | `DELETE /characters/:id` | Remove a character (fights already going keep their copy) |
@@ -57,8 +59,7 @@ Settings are environment variables, all optional:
 | `GET /campaigns/:id/sharing` | For the DM: the code and who has joined |
 | `POST /join` | Join a campaign: `{ "code": "ABCD-EFGH" }` |
 | `GET /campaigns/:id/characters` | The campaign's party and who plays each one |
-| `PUT /campaigns/:id/my-character` | A player picks who they play: `{ "characterId": "…" }`, or `null` for nobody |
-| `POST /campaigns/:id/my-character` | A player creates a character, which joins the party and the live encounter, and plays it |
+| `PUT /campaigns/:id/my-character` | A player picks who they play: `{ "characterId": "…" }`, or `null` for nobody. Their own character joins the live encounter too |
 | `POST /campaigns/:id/my-character/join-fight` | Adds the character a player picked to the live encounter |
 | `DELETE /campaigns/:id/members/:userId` | The DM removes a player, or a player leaves |
 | `GET /monsters` | Every monster in the free 2024 rules, sorted by name |
@@ -84,7 +85,8 @@ users ──< characters
 users ──< campaigns ──< encounters
 
 campaigns ──< campaign_members >── users
-campaigns ──< characters (the party; NPCs have no campaign)
+campaigns ──< characters (the DM's party; NPCs and players' own have no campaign)
+campaign_members >── characters (who each player plays there)
 
 characters ──< combatants >── encounters
                    │
@@ -129,10 +131,10 @@ The SRD's license (CC BY 4.0) requires credit, which is the `attribution` text i
 - **Every send checks access again**, so a removed player is cut off by the same code that sends updates.
 - **The token goes in the first message.** Browsers cannot add headers to a WebSocket, and a token in the address would end up in logs.
 - **The server checks permissions, whatever the app shows.** `canPlayerDo` in `packages/shared` decides, so the app can use the same rule to hide buttons. A player gets a 403 rather than a 404 here, because they already know the encounter exists.
-- **A player's edits to their character reach the library.** They mean a level up, not a one-fight change, so the name and stats are saved in the same transaction as the fight. The DM's own edits stay in the fight, because that's where one-off changes belong.
-- **A player's new character belongs to the DM.** It goes in the campaign's party like any other, so the DM can edit or delete it, and it stays if the player leaves. Making it, picking it and joining the fight happen in one transaction, so nobody ends up with half of that.
+- **A player's edits to their character are kept.** They mean a level up, not a one-fight change, so the name and stats are saved to the character in the same transaction as the fight. The DM's own edits stay in the fight, because that's where one-off changes belong.
+- **A player's own character belongs to them, not to a campaign.** `campaign_members` says who plays what where, so one character can be in many campaigns, and it outlives all of them. The DM can use it in fights while its player is in the campaign, but only the player can change or delete it. Picking it and joining the fight happen in one transaction.
 - **Players belong to a campaign, not an encounter**, so they join and pick a character once. They can only open its live encounter, and the API answers 404 for the others, so a fight the DM is still preparing stays secret.
-- **Each campaign has its own party, but NPCs are shared.** A goblin is the same in every campaign, while two groups' characters shouldn't mix. The database checks that player characters have a campaign and NPCs don't.
+- **Each campaign has its own party, but NPCs are shared.** A goblin is the same in every campaign, while two groups' characters shouldn't mix. The database checks that NPCs never have a campaign. A player character without one belongs to a player.
 - **Every encounter is in a campaign**, and the first one is made automatically. Allowing encounters without one would mean two ways to share and check access.
 - **The live encounter can't be deleted**, so players are never left with nothing. Going live and deleting lock the same row, so one always sees what the other did.
 - **Locks are always taken in the same order**, encounter first and campaign second, so two requests can't end up waiting for each other.

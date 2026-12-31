@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { characterToForm, type Character, type CharacterDetails } from "@initiative/shared";
 import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
@@ -10,6 +10,7 @@ import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useRoster } from "@/state/AppDataProvider";
 import { changedFields } from "@/utils/changedFields";
+import { characterStats } from "@/utils/characterStats";
 import { closeModal } from "@/utils/navigation";
 
 export default function EditCharacterScreen() {
@@ -21,8 +22,26 @@ export default function EditCharacterScreen() {
     return <MissingItem message="This character isn't in your library." />;
   }
 
+  if (character.player) {
+    return <PlayersCharacter character={character} player={character.player} />;
+  }
+
   // Keyed by id so the form starts fresh for each character.
   return <EditCharacter key={character.id} character={character} />;
+}
+
+/** One a player made. It's in their other campaigns too, so only they can change it. */
+function PlayersCharacter({ character, player }: { character: Character; player: string }) {
+  return (
+    <View style={[styles.screen, styles.content]}>
+      <Stack.Screen options={{ title: character.name }} />
+      <Text style={styles.stats}>{characterStats(character)}</Text>
+      <Text style={styles.note}>
+        This is {player}&apos;s own character, so only {player} can change these. You can still change{" "}
+        {character.name} in a fight, which only affects that fight.
+      </Text>
+    </View>
+  );
 }
 
 function EditCharacter({ character }: { character: Character }) {
@@ -80,5 +99,6 @@ function EditCharacter({ character }: { character: Character }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.xl },
+  stats: { fontSize: 18, fontWeight: "600", color: colors.text },
   note: { fontSize: 14, color: colors.textMuted },
 });

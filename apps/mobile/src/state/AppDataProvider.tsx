@@ -242,13 +242,15 @@ export function AppDataProvider({ session, children }: { session: Session; child
   }
 }
 
-/** Whether someone in the DM's fight is missing from their library. */
-const hasUnknownCharacter = (data: AppData) =>
-  data.role === "dm" &&
-  data.encounter.combatants.some(
-    ({ characterId }) =>
-      characterId !== undefined && !data.roster.characters.some((c) => c.id === characterId)
-  );
+/** The characters in the DM's fight that aren't in their library. */
+const unknownCharacters = (data: AppData): string[] =>
+  data.role === "dm"
+    ? data.encounter.combatants.flatMap(({ characterId }) =>
+        characterId && !data.roster.characters.some((c) => c.id === characterId)
+          ? [characterId]
+          : []
+      )
+    : [];
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
@@ -321,6 +323,7 @@ function ReadyProvider({
   );
 
   useEffect(() => {
+    const lookedUp = new Set<string>();
     let notLiveTimer: ReturnType<typeof setTimeout>;
     const warnLater = () => {
       clearTimeout(notLiveTimer);
@@ -336,8 +339,12 @@ function ReadyProvider({
       onUpdate(encounter) {
         store.receive(withEncounter(encounter));
 
-        // A player made a new character. The library isn't live, so get it again.
-        if (hasUnknownCharacter(store.getSnapshot().state)) {
+        // A player brought a character. The library isn't live, so get it again. Once
+        // each: one whose player has left the campaign never turns up.
+        const unknown = unknownCharacters(store.getSnapshot().state);
+
+        if (unknown.some((id) => !lookedUp.has(id))) {
+          unknown.forEach((id) => lookedUp.add(id));
           void store.refresh();
         }
       },

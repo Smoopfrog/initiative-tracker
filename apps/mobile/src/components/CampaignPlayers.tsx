@@ -4,17 +4,16 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText } from "@/components/ErrorText";
 import { colors, radius, spacing } from "@/constants/theme";
 import { useApiData, useTask } from "@/hooks/useApiData";
-import { useRoster, useSwitcher } from "@/state/AppDataProvider";
+import { useSwitcher } from "@/state/AppDataProvider";
 
 interface Sharing {
   joinCode: string | null;
-  members: { id: string; username: string; characterId: string | null }[];
+  members: { id: string; username: string; characterName: string | null }[];
 }
 
 /** For the DM: the open campaign's join code, and who has joined. */
 export function CampaignPlayers() {
   const { campaignId, request } = useSwitcher();
-  const { state: roster } = useRoster();
   const { data, error, reload } = useApiData<Sharing>(`/campaigns/${campaignId}/sharing`);
   const task = useTask();
 
@@ -29,11 +28,6 @@ export function CampaignPlayers() {
       await request(`/campaigns/${campaignId}/members/${userId}`, { method: "DELETE" });
       await reload();
     });
-
-  const playing = (characterId: string | null) => {
-    const character = roster.characters.find((c) => c.id === characterId);
-    return character ? `Playing ${character.name}` : "Hasn't picked a character";
-  };
 
   return (
     <>
@@ -79,7 +73,11 @@ export function CampaignPlayers() {
             <View key={member.id} style={styles.card}>
               <View>
                 <Text style={styles.name}>{member.username}</Text>
-                <Text style={styles.text}>{playing(member.characterId)}</Text>
+                <Text style={styles.text}>
+                  {member.characterName
+                    ? `Playing ${member.characterName}`
+                    : "Hasn't picked a character"}
+                </Text>
               </View>
               <ConfirmButton
                 label="Remove"

@@ -5,7 +5,7 @@ import {
   type CampaignSettings,
   type Character,
 } from "@initiative/shared";
-import { findCharacter, insertCharacter } from "../characters/characterRepository";
+import { findCharacter, isOwnCharacter } from "../characters/characterRepository";
 import type { Queryable } from "../db";
 import {
   loadEncounter,
@@ -17,19 +17,18 @@ import { SETTINGS } from "./campaignRepository";
 import { setPlayedCharacter } from "./sharingRepository";
 
 interface JoinedCampaign {
-  ownerId: string;
   liveEncounterId: string | null;
   settings: CampaignSettings;
 }
 
-/** The campaign, if this player may add characters to it. Throws if not. */
+/** The campaign, if this player may bring characters into it. Throws if not. */
 async function findOpenCampaign(
   db: Queryable,
   userId: string,
   campaignId: string
 ): Promise<JoinedCampaign> {
   const { rows } = await db.query<JoinedCampaign>(
-    `SELECT p.owner_id AS "ownerId", p.live_encounter_id AS "liveEncounterId", ${SETTINGS} AS settings
+    `SELECT p.live_encounter_id AS "liveEncounterId", ${SETTINGS} AS settings
      FROM campaigns p
      JOIN campaign_members m ON m.campaign_id = p.id
      WHERE p.id = $1 AND m.user_id = $2`,
@@ -87,34 +86,35 @@ async function addToEncounter(
 }
 
 /**
- * Makes a character for a player: in the DM's party, played by them, and in the
- * fight. Must run in a transaction, so it's all of that or nothing.
+ * Sets who a player plays. Their own character comes into the live encounter
+ * too; adding someone from the party is up to them or the DM. Must run in a
+ * transaction, so it's both or neither.
  */
-export async function createOwnCharacter(
+export async function chooseCharacter(
   db: Queryable,
   userId: string,
   campaignId: string,
-  character: Character
+  characterId: string | null
 ) {
+  if (!characterId || !(await isOwnCharacter(db, userId, characterId))) {
+    if (!(await setPlayedCharacter(db, campaignId, userId, characterId))) {
+      throw notFound("Character");
+    }
+
+    return;
+  }
+
   const campaign = await findOpenCampaign(db, userId, campaignId);
   // First, because everything else locks the encounter before other tables too.
   const live = await openLiveEncounter(db, userId, campaign);
 
-  // A retry of one that did get through.
-  if (live?.access.role === "player" && live.access.characterId === character.id) {
-    return;
+  if (!(await setPlayedCharacter(db, campaignId, userId, characterId))) {
+    throw new HttpError(409, "Your DM is using that character as an NPC right now");
   }
 
-  if (!(await insertCharacter(db, campaign.ownerId, character, campaignId))) {
-    throw new HttpError(409, "A character with that id already exists");
-  }
+  const character = await findCharacter(db, characterId);
 
-  // Fails if the DM removed them a moment ago.
-  if (!(await setPlayedCharacter(db, campaignId, userId, character.id))) {
-    throw notFound("Campaign");
-  }
-
-  if (live) {
+  if (live && character) {
     await addToEncounter(db, live, character);
   }
 }

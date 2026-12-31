@@ -15,10 +15,12 @@ export interface Character {
   ac: number;
   maxHp: number;
   initiativeBonus: number;
+  /** The username of the player it belongs to, who's the only one who can change it. */
+  player?: string;
 }
 
 /** Everything that can be edited after saving. */
-export type CharacterDetails = Omit<Character, "id" | "kind">;
+export type CharacterDetails = Omit<Character, "id" | "kind" | "player">;
 
 const CHARACTER_DETAILS: readonly string[] = [
   "name",
@@ -62,6 +64,7 @@ export function normalizeCharacter(character: Character): Character {
     ac: Math.max(0, toInt(character.ac, DEFAULT_AC)),
     maxHp: Math.max(1, toInt(character.maxHp, DEFAULT_MAX_HP)),
     initiativeBonus: toInt(character.initiativeBonus),
+    ...(character.player ? { player: character.player } : {}),
   };
 }
 
@@ -81,14 +84,14 @@ export function rosterReducer(state: RosterState, action: RosterAction): RosterS
     case "updateCharacter": {
       const current = state.characters.find((c) => c.id === action.id);
 
-      if (!current) {
+      if (!current || current.player) {
         return state;
       }
 
       const validChanges = Object.fromEntries(
         Object.entries(action.changes).filter(
           ([key, value]) =>
-            key !== "id" && key !== "kind" && (typeof value !== "number" || Number.isFinite(value))
+            isCharacterDetails({ [key]: value }) && (typeof value !== "number" || Number.isFinite(value))
         )
       );
       const updated = normalizeCharacter({ ...current, ...validChanges });
@@ -103,7 +106,7 @@ export function rosterReducer(state: RosterState, action: RosterAction): RosterS
     }
 
     case "removeCharacter":
-      return state.characters.some((c) => c.id === action.id)
+      return state.characters.some((c) => c.id === action.id && !c.player)
         ? { characters: state.characters.filter((c) => c.id !== action.id) }
         : state;
 

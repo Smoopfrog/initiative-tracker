@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { emptyCharacterForm } from "@initiative/shared";
 import { CharacterForm, useCharacterForm } from "@/components/CharacterForm";
 import { ErrorText } from "@/components/ErrorText";
@@ -9,11 +9,15 @@ import { HeaderSaveButton } from "@/components/SaveButton";
 import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useTask } from "@/hooks/useApiData";
-import { useSwitcher } from "@/state/AppDataProvider";
+import { useEncounter, useSwitcher } from "@/state/AppDataProvider";
+import { closeModal } from "@/utils/navigation";
 
-/** A player makes their own character, and starts playing it. */
+/** Creates one of the user's own characters. With `?play=1`, also plays it in the open campaign. */
 export default function CreateCharacterScreen() {
+  const params = useLocalSearchParams<{ play?: string }>();
   const { campaignId, request } = useSwitcher();
+  const { data } = useEncounter();
+  const play = params.play === "1" && data.role === "player";
   const form = useCharacterForm(emptyCharacterForm());
   const task = useTask();
   // The same on every try, so saving again after a lost answer doesn't make a second one.
@@ -27,12 +31,18 @@ export default function CreateCharacterScreen() {
     }
 
     void task.run(async () => {
-      // They show up in the fight over the live connection.
-      await request(`/campaigns/${campaignId}/my-character`, {
-        method: "POST",
-        body: { id, ...values },
-      });
-      router.dismissTo("/");
+      await request(`/my-characters/${id}`, { method: "PUT", body: values });
+
+      if (play) {
+        // They show up in the fight over the live connection.
+        await request(`/campaigns/${campaignId}/my-character`, {
+          method: "PUT",
+          body: { characterId: id },
+        });
+        router.dismissTo("/");
+      } else {
+        closeModal();
+      }
     });
   };
 
@@ -48,7 +58,9 @@ export default function CreateCharacterScreen() {
       <CharacterForm form={form} autoFocusName />
       <ErrorText message={task.error} />
       <Text style={styles.text}>
-        They join your DM&apos;s party and the current fight, and you play them from now on.
+        {play
+          ? "You'll play them in this campaign, starting with the current fight. You can bring them to other campaigns too."
+          : "To play them, open a campaign you've joined and pick them there."}
       </Text>
     </ScrollView>
   );

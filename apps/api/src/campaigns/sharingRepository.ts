@@ -1,3 +1,4 @@
+import { IS_PLAYERS_OWN } from "../characters/characterRepository";
 import type { Queryable } from "../db";
 import { playedCharacterId } from "../encounters/access";
 
@@ -6,6 +7,7 @@ export interface Member {
   username: string;
   /** Who they play, once they've picked. */
   characterId: string | null;
+  characterName: string | null;
   joinedAt: Date;
 }
 
@@ -31,12 +33,17 @@ export async function findSharing(
   }
 
   const members = await db.query<Member>(
-    `SELECT u.id, u.username, ${playedCharacterId("p.live_encounter_id")} AS "characterId", m.joined_at AS "joinedAt"
-     FROM campaign_members m
-     JOIN campaigns p ON p.id = m.campaign_id
-     JOIN users u ON u.id = m.user_id
-     WHERE m.campaign_id = $1
-     ORDER BY m.joined_at, u.username`,
+    `SELECT played.*, c.name AS "characterName"
+     FROM (
+       SELECT u.id, u.username, m.joined_at AS "joinedAt",
+              ${playedCharacterId("p.live_encounter_id")} AS "characterId"
+       FROM campaign_members m
+       JOIN campaigns p ON p.id = m.campaign_id
+       JOIN users u ON u.id = m.user_id
+       WHERE m.campaign_id = $1
+     ) played
+     LEFT JOIN characters c ON c.id = played."characterId"
+     ORDER BY played."joinedAt", played.username`,
     [campaignId]
   );
 
@@ -109,12 +116,9 @@ export async function removeMember(
   return rowCount === 1;
 }
 
-/**
- * SQL for whether character `c` can be played in campaign `p`: a player
- * in that campaign's party who isn't an NPC in the live encounter.
- */
-const IS_PLAYABLE = `
-  c.campaign_id = p.id AND NOT EXISTS (
+/** SQL for whether character `c` isn't an NPC in the live encounter of campaign `p`. */
+const ISNT_NPC = `
+  NOT EXISTS (
     SELECT 1 FROM combatants npc
     WHERE npc.encounter_id = p.live_encounter_id AND npc.character_id = c.id AND npc.kind = 'npc'
   )`;
@@ -126,7 +130,7 @@ export interface PlayableCharacter {
   player: string | null;
 }
 
-/** The characters players can pick from. Sorted by name. */
+/** The DM's party, which any player can pick from. Sorted by name. */
 export async function listPlayableCharacters(
   db: Queryable,
   campaignId: string
@@ -134,7 +138,7 @@ export async function listPlayableCharacters(
   const { rows } = await db.query<PlayableCharacter>(
     `SELECT c.id, c.name, u.username AS player
      FROM campaigns p
-     JOIN characters c ON ${IS_PLAYABLE}
+     JOIN characters c ON c.campaign_id = p.id AND ${ISNT_NPC}
      LEFT JOIN campaign_members m ON m.campaign_id = p.id AND m.character_id = c.id
      LEFT JOIN users u ON u.id = m.user_id
      WHERE p.id = $1
@@ -145,8 +149,8 @@ export async function listPlayableCharacters(
 }
 
 /**
- * Sets who a player plays, or null for nobody. Returns false if the character
- * can't be played. Throws a unique violation if someone else plays it.
+ * Sets who a player plays: someone from the DM's party, their own character, or
+ * null for nobody. Returns false if they can't play that character. Throws a unique violation if someone else plays it.
  */
 export async function setPlayedCharacter(
   db: Queryable,
@@ -158,7 +162,8 @@ export async function setPlayedCharacter(
     `UPDATE campaign_members m SET character_id = $3
      WHERE m.campaign_id = $1 AND m.user_id = $2
        AND ($3::uuid IS NULL OR EXISTS (
-         SELECT 1 FROM campaigns p JOIN characters c ON ${IS_PLAYABLE}
+         SELECT 1 FROM campaigns p JOIN characters c ON ${ISNT_NPC}
+           AND (c.campaign_id = p.id OR (c.owner_id = $2 AND ${IS_PLAYERS_OWN}))
          WHERE p.id = $1 AND c.id = $3
        ))`,
     [campaignId, userId, characterId]

@@ -8,8 +8,8 @@ import {
 import { z } from "zod";
 import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
-import { findCampaignOwner, ownsCampaign } from "../campaigns/campaignRepository";
-import { isAvailableInCampaign, updateCharacter } from "../characters/characterRepository";
+import { ownsCampaign } from "../campaigns/campaignRepository";
+import { isAvailableInCampaign, updatePlayedCharacter } from "../characters/characterRepository";
 import { withTransaction, type Pool, type Queryable } from "../db";
 import { HttpError, notFound } from "../errors";
 import type { LiveEncounters } from "../live/liveEncounters";
@@ -65,23 +65,16 @@ function linkedCharacterId(action: EncounterAction): string | undefined {
 }
 
 /**
- * A player editing their character means it for good, so it changes in the DM's
- * library too. The DM's own edits in a fight stay in that fight.
+ * A player editing their character means it for good, so the saved character
+ * changes too. The DM's own edits in a fight stay in that fight.
  */
-async function saveOwnCharacter(
+async function savePlayedCharacter(
   db: Queryable,
-  campaignId: string,
   characterId: string | null,
   action: EncounterAction
 ) {
-  if (action.type !== "updateCombatant" || !characterId || !isCharacterDetails(action.changes)) {
-    return;
-  }
-
-  const ownerId = await findCampaignOwner(db, campaignId);
-
-  if (ownerId) {
-    await updateCharacter(db, ownerId, characterId, action.changes);
+  if (action.type === "updateCombatant" && characterId && isCharacterDetails(action.changes)) {
+    await updatePlayedCharacter(db, characterId, action.changes);
   }
 }
 
@@ -196,7 +189,7 @@ export function encounterRoutes(app: App, pool: Pool, live: LiveEncounters) {
 
         // Before the combatants: deleting a character locks them in that order too.
         if (access.role === "player") {
-          await saveOwnCharacter(client, encounter.campaignId, access.characterId, action);
+          await savePlayedCharacter(client, access.characterId, action);
         }
 
         const version = await saveEncounterChanges(client, encounter.id, encounter.state, state);

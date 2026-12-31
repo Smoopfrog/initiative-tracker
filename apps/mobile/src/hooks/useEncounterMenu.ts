@@ -56,6 +56,12 @@ export function useEncounterMenu() {
       icon: "gearshape",
       onPress: () => router.push("/campaign-settings"),
     },
+    {
+      label: "Your characters",
+      details: "The ones you play yourself",
+      icon: "person",
+      onPress: () => router.push("/characters"),
+    },
   ];
 
   // These are groups so they take a second tap: a slip would give the fight away, or wipe it.

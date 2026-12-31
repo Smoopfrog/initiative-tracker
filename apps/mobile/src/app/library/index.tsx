@@ -1,19 +1,19 @@
 import { useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, StyleSheet, Text, View } from "react-native";
 import { router, Stack } from "expo-router";
-import type { Character, CombatantKind } from "@initiative/shared";
+import type { CombatantKind } from "@initiative/shared";
 import { Account } from "@/components/Account";
 import { Button } from "@/components/Button";
+import { CharacterRow } from "@/components/CharacterRow";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { SyncBanner } from "@/components/SyncBanner";
 import { characterKindOptions } from "@/constants/characterKinds";
-import { colors, radius, spacing } from "@/constants/theme";
+import { colors, spacing } from "@/constants/theme";
 import { useFreshRoster, useRoster } from "@/state/AppDataProvider";
-import { characterStats, spokenCharacterStats } from "@/utils/characterStats";
 
 const text = {
   pc: {
-    intro: "Your players' characters in this campaign. Add them to a fight from the Encounter screen.",
+    intro: "This campaign's party, including characters your players brought. Add them to a fight from the Encounter screen.",
     empty: "No characters yet.",
     add: "Add character",
   },
@@ -45,7 +45,13 @@ export default function LibraryScreen() {
         contentContainerStyle={styles.list}
         data={state.characters.filter((c) => c.kind === kind)}
         keyExtractor={(character) => character.id}
-        renderItem={({ item }) => <CharacterRow character={item} />}
+        renderItem={({ item }) => (
+          <CharacterRow
+            character={item}
+            note={item.player ? `${item.player}'s own character` : undefined}
+            onPress={() => router.push({ pathname: "/library/[id]", params: { id: item.id } })}
+          />
+        )}
         ListHeaderComponent={
           <View style={styles.header}>
             <SegmentedControl
@@ -78,34 +84,11 @@ export default function LibraryScreen() {
   );
 }
 
-function CharacterRow({ character }: { character: Character }) {
-  return (
-    <Pressable
-      onPress={() => router.push({ pathname: "/library/[id]", params: { id: character.id } })}
-      accessibilityRole="button"
-      accessibilityLabel={spokenCharacterStats(character)}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <Text style={styles.name}>{character.name}</Text>
-      <Text style={styles.details}>{characterStats(character)}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.lg, gap: spacing.md },
   header: { gap: spacing.md },
   intro: { fontSize: 15, color: colors.textMuted },
-  row: {
-    gap: spacing.xs,
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-  },
-  pressed: { opacity: 0.7 },
-  name: { fontSize: 18, fontWeight: "600", color: colors.text },
-  details: { fontSize: 15, color: colors.textMuted },
   empty: { alignItems: "center", gap: spacing.lg, marginTop: spacing.xl },
   footer: { marginTop: spacing.xl },
   emptyText: { color: colors.textMuted, fontSize: 16 },

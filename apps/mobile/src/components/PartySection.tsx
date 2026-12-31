@@ -9,7 +9,8 @@ import { useDmEncounter, useRoster } from "@/state/AppDataProvider";
 export function PartySection({ combatant }: { combatant: Combatant }) {
   const { state, dispatch } = useDmEncounter();
   const { state: roster, dispatch: dispatchRoster } = useRoster();
-  const isInParty = combatant.characterId !== undefined;
+  // Someone's own character leaves the party when they stop playing it here.
+  const member = roster.characters.find((c) => c.id === combatant.characterId);
 
   const save = () => {
     const { character, isNew } = partyMemberFor(
@@ -36,11 +37,13 @@ export function PartySection({ combatant }: { combatant: Combatant }) {
         Party
       </Text>
       <Text style={styles.text}>
-        {isInParty
-          ? `${combatant.name} is in this campaign's party, so a player can pick them.`
-          : `Players can't pick ${combatant.name} until they're saved to this campaign's party.`}
+        {member?.player
+          ? `${combatant.name} is ${member.player}'s own character.`
+          : member
+            ? `${combatant.name} is in this campaign's party, so a player can pick them.`
+            : `Players can't pick ${combatant.name} until they're saved to this campaign's party.`}
       </Text>
-      {isInParty ? null : <Button label="Save to party" variant="secondary" onPress={save} />}
+      {member ? null : <Button label="Save to party" variant="secondary" onPress={save} />}
     </View>
   );
 }

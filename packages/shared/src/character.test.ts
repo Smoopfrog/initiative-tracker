@@ -183,3 +183,16 @@ describe("partyMemberFor", () => {
     expect(partyMemberFor(mira, [saved], [mira, other], "new").isNew).toBe(true);
   });
 });
+
+describe("a player's own character in the DM's library", () => {
+  const state = rosterReducer(initialRosterState, {
+    type: "addCharacter",
+    character: { id: "mira", kind: "pc", name: "Mira", ac: 14, maxHp: 30, initiativeBonus: 2, player: "sam" },
+  });
+
+  it("remembers whose it is, and can't be changed or removed", () => {
+    expect(state.characters[0].player).toBe("sam");
+    expect(rosterReducer(state, { type: "updateCharacter", id: "mira", changes: { ac: 1 } })).toBe(state);
+    expect(rosterReducer(state, { type: "removeCharacter", id: "mira" })).toBe(state);
+  });
+});

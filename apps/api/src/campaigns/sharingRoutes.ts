@@ -1,14 +1,12 @@
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
-import { characterDetails } from "../characters/characterRoutes";
 import { withTransaction, type Pool } from "../db";
 import { HttpError, notFound } from "../errors";
 import type { LiveEncounters } from "../live/liveEncounters";
-import { idParams, signedSchema } from "../schemas";
+import { idParams } from "../schemas";
 import { createJoinCode, joinCodeSchema } from "./joinCode";
-import { createOwnCharacter, joinFight } from "./ownCharacter";
+import { chooseCharacter, joinFight } from "./playedCharacter";
 import {
   addMember,
   findByJoinCode,
@@ -17,18 +15,12 @@ import {
   listPlayableCharacters,
   removeMember,
   setJoinCode,
-  setPlayedCharacter,
 } from "./sharingRepository";
 
 /** Postgres's code for breaking a unique constraint. */
 const UNIQUE_VIOLATION = "23505";
 
 const playBody = z.object({ characterId: z.uuid().nullable() });
-const ownCharacterBody = characterDetails.extend({
-  /** Made by the app, and the same on every retry, so it's never made twice. */
-  id: z.uuid().optional(),
-  initiativeBonus: signedSchema.default(0),
-});
 const joinBody = z.object({ code: joinCodeSchema });
 const memberParams = idParams.extend({ userId: z.uuid() });
 
@@ -76,7 +68,7 @@ export function sharingRoutes(app: App, pool: Pool, live: LiveEncounters) {
     });
   });
 
-  /** The characters a player can pick from, and who has been picked. */
+  /** The DM's party, and who plays each one. A player's own are in /my-characters. */
   app.get("/campaigns/:id/characters", { schema: { params: idParams } }, async (request) => {
     if (!(await findCampaignRole(pool, getUser(request).id, request.params.id))) {
       throw notFound("Campaign");
@@ -85,7 +77,7 @@ export function sharingRoutes(app: App, pool: Pool, live: LiveEncounters) {
     return { characters: await listPlayableCharacters(pool, request.params.id) };
   });
 
-  /** A player picks who they play, or null to let someone else have them. */
+  /** A player picks one of the DM's characters or their own, or null for nobody. */
   app.put(
     "/campaigns/:id/my-character",
     { schema: { params: idParams, body: playBody } },
@@ -103,9 +95,9 @@ export function sharingRoutes(app: App, pool: Pool, live: LiveEncounters) {
       }
 
       try {
-        if (!(await setPlayedCharacter(pool, id, user.id, request.body.characterId))) {
-          throw notFound("Character");
-        }
+        await withTransaction(pool, (client) =>
+          chooseCharacter(client, user.id, id, request.body.characterId)
+        );
       } catch (error) {
         // The database decides, so two players picking at once can't both win.
         if ((error as { code?: string }).code === UNIQUE_VIOLATION) {
@@ -117,26 +109,6 @@ export function sharingRoutes(app: App, pool: Pool, live: LiveEncounters) {
 
       live.refreshCampaign(id);
       return reply.code(204).send();
-    }
-  );
-
-  /** A player makes their own character, and joins the fight with it. */
-  app.post(
-    "/campaigns/:id/my-character",
-    { schema: { params: idParams, body: ownCharacterBody } },
-    async (request, reply) => {
-      const { id: characterId = randomUUID(), ...details } = request.body;
-      const { id } = request.params;
-
-      await withTransaction(pool, (client) =>
-        createOwnCharacter(client, getUser(request).id, id, {
-          id: characterId,
-          kind: "pc",
-          ...details,
-        })
-      );
-      live.refreshCampaign(id);
-      return reply.code(201).send({ characterId });
     }
   );
 

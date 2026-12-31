@@ -8,7 +8,7 @@ import { useSwitcher } from "@/state/AppDataProvider";
 
 interface PlayerSetupProps {
   hasCharacter: boolean;
-  /** Whether the DM lets players add characters themselves. */
+  /** Whether the DM lets players bring characters themselves. */
   canAdd: boolean;
 }
 
@@ -25,7 +25,7 @@ export function PlayerSetup({ hasCharacter, canAdd }: PlayerSetupProps) {
           <Button
             label="Create a character"
             variant="secondary"
-            onPress={() => router.push("/new-character")}
+            onPress={() => router.push({ pathname: "/characters/new", params: { play: "1" } })}
           />
         ) : null}
       </View>

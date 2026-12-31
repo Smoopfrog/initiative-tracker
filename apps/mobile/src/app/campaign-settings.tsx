@@ -51,8 +51,8 @@ const sections: { heading: string; settings: Setting[] }[] = [
       {
         key: "playersEditStats",
         title: "Players manage their characters",
-        on: "They can create characters, add theirs to the fight, and change its name and stats.",
-        off: "Only you can. Players still change their character's HP, conditions and initiative.",
+        on: "They can bring their own characters, add them to the fight, and change their name and stats.",
+        off: "Players pick from your Library, and still change their character's HP, conditions and initiative.",
       },
       {
         key: "skipDownedMonsters",

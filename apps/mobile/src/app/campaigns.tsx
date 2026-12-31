@@ -117,6 +117,11 @@ export default function CampaignsScreen() {
       <Text style={styles.heading} accessibilityRole="header">
         You&apos;re a player
       </Text>
+      <Button
+        label="Your characters"
+        variant="secondary"
+        onPress={() => router.push("/characters")}
+      />
       {data?.joined.map(({ id, name: title, dm, liveEncounterId }) => (
         <View key={id} style={styles.joined}>
           <ChoiceRow

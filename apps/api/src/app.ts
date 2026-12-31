@@ -12,6 +12,7 @@ import { requireUser } from "./auth/requireUser";
 import { campaignRoutes } from "./campaigns/campaignRoutes";
 import { sharingRoutes } from "./campaigns/sharingRoutes";
 import { characterRoutes } from "./characters/characterRoutes";
+import { myCharacterRoutes } from "./characters/myCharacterRoutes";
 import type { Pool } from "./db";
 import { encounterRoutes } from "./encounters/encounterRoutes";
 import { importRoutes } from "./import/importRoutes";
@@ -116,6 +117,7 @@ export function buildApp({
     privateAuthRoutes(signedIn, pool, live);
     campaignRoutes(signedIn, pool, live);
     characterRoutes(signedIn, pool, live);
+    myCharacterRoutes(signedIn, pool);
     encounterRoutes(signedIn, pool, live);
     importRoutes(signedIn, pool);
     monsterRoutes(signedIn, pool);

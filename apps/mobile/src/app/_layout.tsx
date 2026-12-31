@@ -59,6 +59,23 @@ function Screens() {
       />
       <Stack.Screen name="combatant/[id]/conditions" options={{ presentation: "modal", title: "Conditions" }} />
       <Stack.Screen name="campaigns" options={{ title: "Campaigns" }} />
+      <Stack.Screen name="characters/index" options={{ title: "Your characters" }} />
+      <Stack.Screen
+        name="characters/new"
+        options={{
+          presentation: "modal",
+          title: "New character",
+          headerLeft: () => <CloseModalButton label="Cancel" />,
+        }}
+      />
+      <Stack.Screen
+        name="characters/[id]"
+        options={{
+          presentation: "modal",
+          title: "Character",
+          headerLeft: () => <CloseModalButton label="Close" />,
+        }}
+      />
 
       <Stack.Protected guard={!isDm}>
         <Stack.Screen
@@ -67,14 +84,6 @@ function Screens() {
             presentation: "modal",
             title: "Your character",
             headerLeft: () => <CloseModalButton label="Close" />,
-          }}
-        />
-        <Stack.Screen
-          name="new-character"
-          options={{
-            presentation: "modal",
-            title: "New character",
-            headerLeft: () => <CloseModalButton label="Cancel" />,
           }}
         />
       </Stack.Protected>

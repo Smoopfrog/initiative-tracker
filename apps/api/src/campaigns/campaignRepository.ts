@@ -56,15 +56,6 @@ export async function listJoinedCampaigns(
   return rows;
 }
 
-/** The DM's user id. */
-export async function findCampaignOwner(db: Queryable, id: string): Promise<string | null> {
-  const { rows } = await db.query<{ ownerId: string }>(
-    `SELECT owner_id AS "ownerId" FROM campaigns WHERE id = $1`,
-    [id]
-  );
-  return rows[0]?.ownerId ?? null;
-}
-
 /** Returns false if that id is already taken. */
 export async function insertCampaign(
   db: Queryable,
