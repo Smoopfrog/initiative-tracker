@@ -12,7 +12,7 @@ import {
 } from "react";
 import { ActivityIndicator, AppState } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { isPlayedBy, type Combatant, type EncounterAction, type RosterAction } from "@initiative/shared";
 import { ApiError } from "@/api/errors";
 import { API_URL } from "@/api/apiUrl";
@@ -242,6 +242,14 @@ export function AppDataProvider({ session, children }: { session: Session; child
   }
 }
 
+/** Whether someone in the DM's fight is missing from their library. */
+const hasUnknownCharacter = (data: AppData) =>
+  data.role === "dm" &&
+  data.encounter.combatants.some(
+    ({ characterId }) =>
+      characterId !== undefined && !data.roster.characters.some((c) => c.id === characterId)
+  );
+
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 interface ReadyProviderProps {
@@ -325,7 +333,14 @@ function ReadyProvider({
         new WebSocket(
           `${API_URL.replace(/^http/, "ws")}/encounters/${encounterId}/live`
         ) as unknown as Socket,
-      onUpdate: (encounter) => store.receive(withEncounter(encounter)),
+      onUpdate(encounter) {
+        store.receive(withEncounter(encounter));
+
+        // A player made a new character. The library isn't live, so get it again.
+        if (hasUnknownCharacter(store.getSnapshot().state)) {
+          void store.refresh();
+        }
+      },
       onConnectedChange(connected) {
         if (connected) {
           clearTimeout(notLiveTimer);
@@ -475,6 +490,17 @@ export function useEditableCombatant(id: string): Combatant | undefined {
     : data.encounter.combatants
         .filter((c) => isPlayedBy(c, data.characterId))
         .find((c) => c.id === id);
+}
+
+/** Gets the library again when a screen opens, since players can change their characters too. */
+export function useFreshRoster() {
+  const store = useStore();
+
+  useFocusEffect(
+    useCallback(() => {
+      void store.refresh();
+    }, [store])
+  );
 }
 
 /** The DM's library, kept separately from the encounter. */

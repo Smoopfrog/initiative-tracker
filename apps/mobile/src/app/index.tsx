@@ -7,6 +7,7 @@ import { Button } from "@/components/Button";
 import { CombatantCard } from "@/components/CombatantCard";
 import { ErrorText } from "@/components/ErrorText";
 import { HeaderMenu } from "@/components/HeaderMenu";
+import { PlayerSetup } from "@/components/PlayerSetup";
 import { PlayerTurnBar } from "@/components/PlayerTurnBar";
 import { QuickHp } from "@/components/QuickHp";
 import { SyncBanner } from "@/components/SyncBanner";
@@ -30,7 +31,11 @@ export default function EncounterScreen() {
       {data.role === "dm" ? (
         <DmEncounter state={data.encounter} />
       ) : (
-        <PlayerEncounter state={data.encounter} characterId={data.characterId} />
+        <PlayerEncounter
+          state={data.encounter}
+          characterId={data.characterId}
+          canAdd={data.canEditStats}
+        />
       )}
     </View>
   );
@@ -100,10 +105,12 @@ function DmEncounter({ state }: { state: EncounterState }) {
 interface PlayerEncounterProps {
   state: PlayerEncounterState;
   characterId: string | null;
+  /** Whether the DM lets players add characters themselves. */
+  canAdd: boolean;
 }
 
 /** What a player gets: the fight to follow, and only their own character to tap. */
-function PlayerEncounter({ state, characterId }: PlayerEncounterProps) {
+function PlayerEncounter({ state, characterId, canAdd }: PlayerEncounterProps) {
   const followTurn = useFollowTurn(state);
   const [hpId, setHpId] = useState<string | null>(null);
   const isInFight = state.combatants.some((c) => isPlayedBy(c, characterId));
@@ -146,15 +153,13 @@ function PlayerEncounter({ state, characterId }: PlayerEncounterProps) {
         }}
         contentContainerStyle={styles.list}
         ListHeaderComponent={
-          characterId === null ? (
-            <Button label="Pick your character" onPress={() => router.push("/character")} />
-          ) : !isInFight && state.combatants.length > 0 ? (
-            <Text style={styles.text}>Your DM hasn&apos;t added your character to this fight yet.</Text>
-          ) : undefined
+          isInFight ? undefined : (
+            <PlayerSetup hasCharacter={characterId !== null} canAdd={canAdd} />
+          )
         }
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.text}>Your DM hasn&apos;t added anyone yet.</Text>
+            <Text style={styles.text}>Nobody is in this fight yet.</Text>
           </View>
         }
       />

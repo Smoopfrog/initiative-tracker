@@ -50,9 +50,9 @@ const sections: { heading: string; settings: Setting[] }[] = [
     settings: [
       {
         key: "playersEditStats",
-        title: "Players edit their stats",
-        on: "They can change their character's name, AC, max HP and initiative bonus.",
-        off: "Only you can. Players still change their HP, conditions and initiative.",
+        title: "Players manage their characters",
+        on: "They can create characters, add theirs to the fight, and change its name and stats.",
+        off: "Only you can. Players still change their character's HP, conditions and initiative.",
       },
       {
         key: "skipDownedMonsters",

@@ -58,6 +58,8 @@ Settings are environment variables, all optional:
 | `POST /join` | Join a campaign: `{ "code": "ABCD-EFGH" }` |
 | `GET /campaigns/:id/characters` | The campaign's party and who plays each one |
 | `PUT /campaigns/:id/my-character` | A player picks who they play: `{ "characterId": "…" }`, or `null` for nobody |
+| `POST /campaigns/:id/my-character` | A player creates a character, which joins the party and the live encounter, and plays it |
+| `POST /campaigns/:id/my-character/join-fight` | Adds the character a player picked to the live encounter |
 | `DELETE /campaigns/:id/members/:userId` | The DM removes a player, or a player leaves |
 | `GET /monsters` | Every monster in the free 2024 rules, sorted by name |
 | `POST /import` | Move a party and fight saved on a device into the account |
@@ -128,6 +130,7 @@ The SRD's license (CC BY 4.0) requires credit, which is the `attribution` text i
 - **The token goes in the first message.** Browsers cannot add headers to a WebSocket, and a token in the address would end up in logs.
 - **The server checks permissions, whatever the app shows.** `canPlayerDo` in `packages/shared` decides, so the app can use the same rule to hide buttons. A player gets a 403 rather than a 404 here, because they already know the encounter exists.
 - **A player's edits to their character reach the library.** They mean a level up, not a one-fight change, so the name and stats are saved in the same transaction as the fight. The DM's own edits stay in the fight, because that's where one-off changes belong.
+- **A player's new character belongs to the DM.** It goes in the campaign's party like any other, so the DM can edit or delete it, and it stays if the player leaves. Making it, picking it and joining the fight happen in one transaction, so nobody ends up with half of that.
 - **Players belong to a campaign, not an encounter**, so they join and pick a character once. They can only open its live encounter, and the API answers 404 for the others, so a fight the DM is still preparing stays secret.
 - **Each campaign has its own party, but NPCs are shared.** A goblin is the same in every campaign, while two groups' characters shouldn't mix. The database checks that player characters have a campaign and NPCs don't.
 - **Every encounter is in a campaign**, and the first one is made automatically. Allowing encounters without one would mean two ways to share and check access.

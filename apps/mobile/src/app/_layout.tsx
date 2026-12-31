@@ -69,6 +69,14 @@ function Screens() {
             headerLeft: () => <CloseModalButton label="Close" />,
           }}
         />
+        <Stack.Screen
+          name="new-character"
+          options={{
+            presentation: "modal",
+            title: "New character",
+            headerLeft: () => <CloseModalButton label="Cancel" />,
+          }}
+        />
       </Stack.Protected>
 
       <Stack.Protected guard={isDm}>

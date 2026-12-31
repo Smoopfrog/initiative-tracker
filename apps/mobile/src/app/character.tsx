@@ -1,4 +1,6 @@
+import { router } from "expo-router";
 import { ScrollView, StyleSheet, Text } from "react-native";
+import { Button } from "@/components/Button";
 import { ChoiceRow } from "@/components/ChoiceRow";
 import { ErrorText } from "@/components/ErrorText";
 import { colors, spacing } from "@/constants/theme";
@@ -17,6 +19,7 @@ export default function PickCharacterScreen() {
   const { data, error } = useApiData<Playable>(`/campaigns/${campaignId}/characters`);
   const task = useTask();
   const mine = app.role === "player" ? app.characterId : null;
+  const canCreate = app.role === "player" && app.canEditStats;
 
   // The new view of the fight arrives over the live connection.
   const pick = (characterId: string | null) =>
@@ -45,8 +48,17 @@ export default function PickCharacterScreen() {
       ))}
       {data?.characters.length === 0 ? (
         <Text style={styles.text}>
-          No characters to pick yet. Ask your DM to add yours to their Library.
+          {canCreate
+            ? "No characters to pick yet."
+            : "No characters to pick yet. Ask your DM to add yours to their Library."}
         </Text>
+      ) : null}
+      {canCreate ? (
+        <Button
+          label="Create a character"
+          variant="secondary"
+          onPress={() => router.push("/new-character")}
+        />
       ) : null}
       {mine ? (
         <ChoiceRow

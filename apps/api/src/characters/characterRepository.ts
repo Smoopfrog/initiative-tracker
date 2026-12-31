@@ -50,6 +50,14 @@ export async function insertCharacter(
   return rows[0] ?? null;
 }
 
+/** Doesn't check whose it is. */
+export async function findCharacter(db: Queryable, id: string): Promise<Character | null> {
+  const { rows } = await db.query<Character>(`SELECT ${COLUMNS} FROM characters WHERE id = $1`, [
+    id,
+  ]);
+  return rows[0] ?? null;
+}
+
 /** Changes only the fields given. Returns null if this owner has no such character. */
 export async function updateCharacter(
   db: Queryable,

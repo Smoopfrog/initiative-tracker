@@ -6,7 +6,7 @@ export interface CampaignSettings {
   monsterConditions: boolean;
   /** Players see the HP numbers of the rest of the party, not only their own. */
   partyHp: boolean;
-  /** Players can change their own character's name, AC, max HP and initiative bonus. */
+  /** Players can create characters, add theirs to the fight, and change its name and stats. */
   playersEditStats: boolean;
   /** Monsters at 0 HP don't get a turn. */
   skipDownedMonsters: boolean;

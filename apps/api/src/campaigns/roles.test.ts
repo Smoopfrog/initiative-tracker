@@ -331,3 +331,67 @@ describe("campaign settings", () => {
     expect(response.json().state.activeCombatantId).toBe("ogre");
   });
 });
+
+describe("a player's own new character", () => {
+  const mira = { id: randomUUID(), name: "Mira", ac: 14, maxHp: 30, initiativeBonus: 2 };
+  const create = (user: TestUser, body: object = mira) =>
+    user.inject({ method: "POST", url: `/campaigns/${campaignId}/my-character`, body });
+  const joinFight = (user: TestUser) =>
+    user.inject({ method: "POST", url: `/campaigns/${campaignId}/my-character/join-fight` });
+  const inFight = async (characterId: string) =>
+    (await open(dm)).state.combatants.filter(
+      (c: { characterId?: string }) => c.characterId === characterId
+    );
+
+  it("joins the DM's party and the fight, and is theirs to change", async () => {
+    expect((await create(player)).statusCode).toBe(201);
+
+    expect((await dm.inject("/characters")).json().characters).toContainEqual({
+      ...mira,
+      kind: "pc",
+    });
+    expect(await characters(friend)).toContainEqual({ id: mira.id, name: "Mira", player: "player" });
+    const [combatant] = await inFight(mira.id);
+    expect(combatant).toMatchObject({ name: "Mira", kind: "pc", ac: 14, hp: 30, maxHp: 30 });
+    expect((await open(player)).characterId).toBe(mira.id);
+    expect((await act(player, damage(combatant.id))).statusCode).toBe(200);
+  });
+
+  it("is made only once when the app tries again", async () => {
+    await create(player);
+    expect((await create(player)).statusCode).toBe(201);
+    expect(await inFight(mira.id)).toHaveLength(1);
+    // The id is taken for everyone else.
+    expect((await create(friend)).statusCode).toBe(409);
+  });
+
+  it("isn't for the DM, strangers, or a form with mistakes", async () => {
+    expect((await create(dm)).statusCode).toBe(404);
+    expect((await create(stranger)).statusCode).toBe(404);
+    expect((await create(player, { ...mira, maxHp: 0 })).statusCode).toBe(400);
+    expect((await dm.inject("/characters")).json().characters).toHaveLength(2);
+  });
+
+  it("can join a later fight, once", async () => {
+    await create(player);
+    await act(dm, { type: "clearEncounter" });
+
+    expect((await joinFight(friend)).statusCode).toBe(409); // hasn't picked anyone
+    const responses = await Promise.all([joinFight(player), joinFight(player)]);
+    expect(responses.map((response) => response.statusCode)).toEqual([204, 204]);
+    expect(await inFight(mira.id)).toHaveLength(1);
+  });
+
+  it("can be turned off by the DM", async () => {
+    await pick(friend, lyraId);
+    await dm.inject({
+      method: "PATCH",
+      url: `/campaigns/${campaignId}`,
+      body: { settings: { playersEditStats: false } },
+    });
+
+    expect((await create(player)).statusCode).toBe(403);
+    expect((await joinFight(friend)).statusCode).toBe(403);
+    expect((await dm.inject("/characters")).json().characters).toHaveLength(2);
+  });
+});

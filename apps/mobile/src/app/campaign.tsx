@@ -7,11 +7,12 @@ import { OwnEncounters } from "@/components/OwnEncounters";
 import { dismissKeyboardMode } from "@/constants/keyboards";
 import { colors, spacing } from "@/constants/theme";
 import { useApiData } from "@/hooks/useApiData";
-import { useSwitcher } from "@/state/AppDataProvider";
+import { useFreshRoster, useSwitcher } from "@/state/AppDataProvider";
 import type { CampaignList, EncounterList } from "@/state/appRemote";
 
 /** For the DM: the open campaign's encounters, players and join code. */
 export default function CampaignScreen() {
+  useFreshRoster();
   const { campaignId } = useSwitcher();
   const campaigns = useApiData<CampaignList>("/campaigns");
   const encounters = useApiData<EncounterList>("/encounters");

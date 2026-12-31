@@ -85,7 +85,7 @@ The DM's library holds the party and any NPCs, saved between fights. Each campai
 
 1. **The DM** saves the players' characters under **Library**, adds them to the encounter, then opens **Campaign** from the menu for a join code.
 2. **Each player** creates an account, opens **Campaign** from the menu, then taps **Switch or join**, and enters the code.
-3. They pick their character. Joining and picking are for the whole campaign, not one encounter. Only characters in that campaign's party can be picked, never the NPCs. A player character made straight in a fight joins the party with **Save to party** on their page. If the DM switches one to an NPC in the fight, nobody can play them until they're switched back.
+3. They pick their character, or create one, which adds it to the DM's party and the current fight. Someone who isn't in the fight yet can join it themselves. Joining and picking are for the whole campaign, not one encounter. Only characters in that campaign's party can be picked, never the NPCs. A player character made straight in a fight joins the party with **Save to party** on their page. If the DM switches one to an NPC in the fight, nobody can play them until they're switched back.
 
 The **Campaign** page has the encounters, players and join code. The DM can prepare any number of fights there, and run more than one campaign. Players only see one at a time, and a new one stays hidden until the DM taps **Show to players**. That one can't be deleted, so players always have something to look at.
 
@@ -93,7 +93,7 @@ When the DM shows another fight, players' phones move to it by themselves. A pho
 
 The list scrolls to whoever is up, and the bar below it shows who's next. Players follow the turn order and change their own character: HP, conditions, initiative, name and stats. Changes to the name and stats are saved to the party too, so they last beyond the fight. Monsters show only as healthy, bloodied or down.
 
-**Campaign settings**, in the DM's menu, change some of this for each campaign: a health bar for monsters, without numbers; whether players see monsters' conditions and each other's HP; whether players can edit their stats; and whether downed monsters are skipped.
+**Campaign settings**, in the DM's menu, change some of this for each campaign: a health bar for monsters, without numbers; whether players see monsters' conditions and each other's HP; whether players manage their own characters (creating them, joining the fight and changing stats); and whether downed monsters are skipped.
 
 The API enforces this and never sends the numbers; the app only hides buttons that wouldn't work. The app reopens the encounter that was open last. On a new device, someone who only plays gets the one they joined.
 

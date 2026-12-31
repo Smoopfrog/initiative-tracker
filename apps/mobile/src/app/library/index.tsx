@@ -8,7 +8,7 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { SyncBanner } from "@/components/SyncBanner";
 import { characterKindOptions } from "@/constants/characterKinds";
 import { colors, radius, spacing } from "@/constants/theme";
-import { useRoster } from "@/state/AppDataProvider";
+import { useFreshRoster, useRoster } from "@/state/AppDataProvider";
 import { characterStats, spokenCharacterStats } from "@/utils/characterStats";
 
 const text = {
@@ -26,6 +26,7 @@ const text = {
 
 /** The open campaign's party and all the DM's NPCs, ready to add to an encounter. */
 export default function LibraryScreen() {
+  useFreshRoster();
   const { state } = useRoster();
   const [kind, setKind] = useState<CombatantKind>("pc");
   const addNew = () => router.push({ pathname: "/library/new", params: { kind } });

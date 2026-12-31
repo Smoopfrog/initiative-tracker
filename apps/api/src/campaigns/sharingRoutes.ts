@@ -1,11 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { App } from "../app";
 import { getUser } from "../auth/requireUser";
+import { characterDetails } from "../characters/characterRoutes";
 import { withTransaction, type Pool } from "../db";
 import { HttpError, notFound } from "../errors";
 import type { LiveEncounters } from "../live/liveEncounters";
-import { idParams } from "../schemas";
+import { idParams, signedSchema } from "../schemas";
 import { createJoinCode, joinCodeSchema } from "./joinCode";
+import { createOwnCharacter, joinFight } from "./ownCharacter";
 import {
   addMember,
   findByJoinCode,
@@ -21,6 +24,11 @@ import {
 const UNIQUE_VIOLATION = "23505";
 
 const playBody = z.object({ characterId: z.uuid().nullable() });
+const ownCharacterBody = characterDetails.extend({
+  /** Made by the app, and the same on every retry, so it's never made twice. */
+  id: z.uuid().optional(),
+  initiativeBonus: signedSchema.default(0),
+});
 const joinBody = z.object({ code: joinCodeSchema });
 const memberParams = idParams.extend({ userId: z.uuid() });
 
@@ -107,6 +115,38 @@ export function sharingRoutes(app: App, pool: Pool, live: LiveEncounters) {
         throw error;
       }
 
+      live.refreshCampaign(id);
+      return reply.code(204).send();
+    }
+  );
+
+  /** A player makes their own character, and joins the fight with it. */
+  app.post(
+    "/campaigns/:id/my-character",
+    { schema: { params: idParams, body: ownCharacterBody } },
+    async (request, reply) => {
+      const { id: characterId = randomUUID(), ...details } = request.body;
+      const { id } = request.params;
+
+      await withTransaction(pool, (client) =>
+        createOwnCharacter(client, getUser(request).id, id, {
+          id: characterId,
+          kind: "pc",
+          ...details,
+        })
+      );
+      live.refreshCampaign(id);
+      return reply.code(201).send({ characterId });
+    }
+  );
+
+  /** A player adds the character they picked to the live encounter. */
+  app.post(
+    "/campaigns/:id/my-character/join-fight",
+    { schema: { params: idParams } },
+    async (request, reply) => {
+      const { id } = request.params;
+      await withTransaction(pool, (client) => joinFight(client, getUser(request).id, id));
       live.refreshCampaign(id);
       return reply.code(204).send();
     }
