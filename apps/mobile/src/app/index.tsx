@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { router, Stack } from "expo-router";
@@ -7,6 +8,7 @@ import { CombatantCard } from "@/components/CombatantCard";
 import { ErrorText } from "@/components/ErrorText";
 import { HeaderMenu } from "@/components/HeaderMenu";
 import { PlayerTurnBar } from "@/components/PlayerTurnBar";
+import { QuickHp } from "@/components/QuickHp";
 import { SyncBanner } from "@/components/SyncBanner";
 import { TurnControls } from "@/components/TurnControls";
 import { colors, spacing } from "@/constants/theme";
@@ -40,6 +42,7 @@ function DmEncounter({ state }: { state: EncounterState }) {
   const addParty = useAddParty();
   const { state: library, dispatch: dispatchToLibrary } = useRoster();
   const followTurn = useFollowTurn(state);
+  const [hpId, setHpId] = useState<string | null>(null);
 
   const loadDemo = () => {
     const demo = createDemo(library.characters, randomUUID);
@@ -59,6 +62,7 @@ function DmEncounter({ state }: { state: EncounterState }) {
             combatant={item}
             isActive={item.id === state.activeCombatantId}
             onPress={() => openCombatant(item.id)}
+            onPressHp={() => setHpId(item.id)}
           />
         )}
         contentContainerStyle={styles.list}
@@ -88,6 +92,7 @@ function DmEncounter({ state }: { state: EncounterState }) {
         }
       />
       <TurnControls />
+      {hpId ? <QuickHp combatantId={hpId} onClose={() => setHpId(null)} /> : null}
     </>
   );
 }
@@ -100,6 +105,7 @@ interface PlayerEncounterProps {
 /** What a player gets: the fight to follow, and only their own character to tap. */
 function PlayerEncounter({ state, characterId }: PlayerEncounterProps) {
   const followTurn = useFollowTurn(state);
+  const [hpId, setHpId] = useState<string | null>(null);
   const isInFight = state.combatants.some((c) => isPlayedBy(c, characterId));
 
   return (
@@ -134,6 +140,7 @@ function PlayerEncounter({ state, characterId }: PlayerEncounterProps) {
               isActive={item.id === state.activeCombatantId}
               isMine={isMine}
               onPress={isMine ? () => openCombatant(item.id) : undefined}
+              onPressHp={isMine ? () => setHpId(item.id) : undefined}
             />
           );
         }}
@@ -152,6 +159,7 @@ function PlayerEncounter({ state, characterId }: PlayerEncounterProps) {
         }
       />
       <PlayerTurnBar state={state} characterId={characterId} />
+      {hpId ? <QuickHp combatantId={hpId} onClose={() => setHpId(null)} /> : null}
     </>
   );
 }

@@ -12,12 +12,21 @@ import { colors, radius, spacing } from "@/constants/theme";
 interface HpAdjusterProps {
   combatant: Combatant;
   dispatch: Dispatch<EncounterAction>;
+  /** Puts the cursor in the amount box as soon as this shows. */
+  autoFocus?: boolean;
+  /** Called after a change is made. */
+  onApplied?: () => void;
 }
 
 type HpAction = "applyDamage" | "heal" | "grantTempHp";
 
 /** Type an amount, then tap Damage, Heal or Temp HP. Changes apply right away. */
-export function HpAdjuster({ combatant, dispatch }: HpAdjusterProps) {
+export function HpAdjuster({
+  combatant,
+  dispatch,
+  autoFocus = false,
+  onApplied,
+}: HpAdjusterProps) {
   const [amountText, setAmountText] = useState("");
   const amount = parseWholeNumber(amountText);
   const canApply = amount !== null && amount > 0;
@@ -32,6 +41,7 @@ export function HpAdjuster({ combatant, dispatch }: HpAdjusterProps) {
     setAmountText("");
     // The iPhone number pad has no key to close it.
     Keyboard.dismiss();
+    onApplied?.();
   };
 
   return (
@@ -53,6 +63,7 @@ export function HpAdjuster({ combatant, dispatch }: HpAdjusterProps) {
 
       <TextInput
         value={amountText}
+        autoFocus={autoFocus}
         onChangeText={setAmountText}
         placeholder="Amount"
         placeholderTextColor={colors.textMuted}

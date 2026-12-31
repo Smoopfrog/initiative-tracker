@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { getHpStatus, type HpStatus, type VisibleCombatant } from "@initiative/shared";
 import { ConditionBadge, conditionLabel } from "@/components/ConditionBadge";
 import { colors, radius, spacing } from "@/constants/theme";
@@ -11,6 +12,8 @@ interface CombatantCardProps {
   isMine?: boolean;
   /** Left out when this user can't change this combatant. */
   onPress?: () => void;
+  /** Tapping the HP. Left out when this user can't change it. */
+  onPressHp?: () => void;
 }
 
 const statusLabel: Record<HpStatus, string> = {
@@ -25,7 +28,13 @@ const hpColor: Record<HpStatus, string> = {
   down: colors.hpDown,
 };
 
-export function CombatantCard({ combatant, isActive, isMine = false, onPress }: CombatantCardProps) {
+export function CombatantCard({
+  combatant,
+  isActive,
+  isMine = false,
+  onPress,
+  onPressHp,
+}: CombatantCardProps) {
   const { name, kind, initiative, conditions } = combatant;
   // Players don't get a monster's numbers.
   const numbers = combatant.hidden ? null : combatant;
@@ -53,6 +62,13 @@ export function CombatantCard({ combatant, isActive, isMine = false, onPress }: 
       accessibilityRole={onPress ? "button" : "summary"}
       accessibilityLabel={description}
       accessibilityHint={onPress ? "Opens HP and details" : undefined}
+      // Screen readers treat the card as one button, so the HP inside it is offered as an action.
+      accessibilityActions={onPressHp && [{ name: "changeHp", label: "Change HP" }]}
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (nativeEvent.actionName === "changeHp") {
+          onPressHp?.();
+        }
+      }}
       aria-selected={isActive}
       style={({ pressed }) => [
         styles.card,
@@ -77,33 +93,45 @@ export function CombatantCard({ combatant, isActive, isMine = false, onPress }: 
           {isMine ? <Text style={styles.mine}>YOU</Text> : null}
         </View>
 
-        {numbers ? (
-          <View style={styles.hpTrack}>
-            <View
-              style={[
-                styles.hpFill,
-                {
-                  width: `${Math.round((numbers.hp / numbers.maxHp) * 100)}%`,
-                  backgroundColor: hpColor[status],
-                },
-              ]}
-            />
-          </View>
-        ) : null}
-
-        <View style={styles.hpRow}>
+        {/* A shortcut for touch only: a button can't hold another button on the web. */}
+        <Pressable
+          onPress={onPressHp}
+          disabled={!onPressHp}
+          hitSlop={hpHitSlop}
+          tabIndex={-1}
+          style={({ pressed }) => [styles.hp, pressed && styles.pressed]}
+        >
           {numbers ? (
-            <Text style={styles.hpText}>
-              {numbers.hp} / {numbers.maxHp} HP
-            </Text>
+            <View style={styles.hpTrack}>
+              <View
+                style={[
+                  styles.hpFill,
+                  {
+                    width: `${Math.round((numbers.hp / numbers.maxHp) * 100)}%`,
+                    backgroundColor: hpColor[status],
+                  },
+                ]}
+              />
+            </View>
           ) : null}
-          {numbers && numbers.tempHp > 0 ? (
-            <Text style={styles.tempHp}>+{numbers.tempHp} temp</Text>
-          ) : null}
-          {!numbers || status !== "healthy" ? (
-            <Text style={[styles.status, { color: hpColor[status] }]}>{statusLabel[status]}</Text>
-          ) : null}
-        </View>
+
+          <View style={styles.hpRow}>
+            {numbers ? (
+              <Text style={styles.hpText}>
+                {numbers.hp} / {numbers.maxHp} HP
+              </Text>
+            ) : null}
+            {numbers && numbers.tempHp > 0 ? (
+              <Text style={styles.tempHp}>+{numbers.tempHp} temp</Text>
+            ) : null}
+            {!numbers || status !== "healthy" ? (
+              <Text style={[styles.status, { color: hpColor[status] }]}>{statusLabel[status]}</Text>
+            ) : null}
+            {onPressHp ? (
+              <MaterialIcons name="edit" size={14} color={colors.textMuted} style={styles.hpIcon} />
+            ) : null}
+          </View>
+        </Pressable>
 
         {conditions.length > 0 && (
           <View style={styles.conditions}>
@@ -123,6 +151,9 @@ export function CombatantCard({ combatant, isActive, isMine = false, onPress }: 
     </Pressable>
   );
 }
+
+/** Makes the HP easier to hit without making the card taller. */
+const hpHitSlop = { top: spacing.sm, bottom: spacing.sm };
 
 const styles = StyleSheet.create({
   card: {
@@ -152,6 +183,8 @@ const styles = StyleSheet.create({
   kind: { fontSize: 11, fontWeight: "700", letterSpacing: 0.5 },
   mine: { fontSize: 11, fontWeight: "700", letterSpacing: 0.5, color: colors.primary },
 
+  hp: { gap: spacing.xs },
+  hpIcon: { marginLeft: "auto" },
   hpTrack: {
     height: 8,
     borderRadius: radius.pill,
